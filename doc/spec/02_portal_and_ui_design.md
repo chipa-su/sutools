@@ -1,6 +1,6 @@
 # 第 02 章：入口介面與視覺設計規格
 
-> **章節狀態**：✅ 已全數實作完成（v1.1.1 緊湊兩截式卡片與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
+> **章節狀態**：✅ 已全數實作完成（v1.3.0 緊湊兩截式卡片與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
 
 ---
 
@@ -33,6 +33,7 @@
    - 所有卡片代表 Icon 與導覽列小圖示，**強制統一採用 Google Fonts 官方提供的 Material Symbols Outlined**。
    - 核心圖示對應：
      - 行程規劃板 (`trip-planner`)：`map`
+     - 旅費記帳 (`trip-expense`)：`account_balance_wallet`
      - 語言學習中心 (`learning-language`)：`translate`
        - 冬季旅遊日文手冊：`flight_takeoff`
        - 美東旅遊英文手冊：`record_voice_over`
@@ -48,7 +49,7 @@
    - **主入口 (`data/tools.json`)**：除 **「語言學習中心 (`learning-language`)」** 設為 `"openInNewTab": false`（於原頁面進入第二層次主題頁）外，其餘所有工具卡片皆設為 `"openInNewTab": true`（點擊開啟新分頁並帶入 `target="_blank" rel="noopener noreferrer"`）。
    - **語言學習中心第二頁 (`learning-language/topics.json`)**：所有語言手冊小卡片版面格式與開啟方式完全比照辦理，皆設為 `"openInNewTab": true`（點擊開啟新分頁）。
 4. **靜態資源防快取機制 (Cache-Busting `?v=x.y.z`)**：
-   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html` 與 `learning-language/index.html` 引入 `dashboard.css`、`portal.js`、`vault.js` 及 `data-config-url` 時統一附加版本查詢參數（如 `?v=1.1.1`）。
+   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html` 與 `learning-language/index.html` 引入 `dashboard.css`、`portal.js`、`vault.js` 及 `data-config-url` 時統一附加版本查詢參數（如 `?v=1.3.0`）。
 
 ---
 
@@ -58,7 +59,7 @@
 {
   "portalTitle": "蘇的工具箱",
   "portalSubtitle": "SU's TOOLBOX",
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-12-07",
   "tools": [
     {
       "id": "trip-planner",
@@ -73,6 +74,20 @@
       "url": "./trip-planner/",
       "openInNewTab": true,
       "tags": ["旅遊", "行程", "地圖", "Excel", "QR Code", "倫敦"]
+    },
+    {
+      "id": "trip-expense",
+      "title": "旅費記帳",
+      "subtitle": "TRIP EXPENSE",
+      "version": "BYOK AI",
+      "category": "旅遊出行",
+      "icon": "account_balance_wallet",
+      "accentColor": "#0F766E",
+      "accentSoft": "#E6F5F3",
+      "description": "手機優先的旅遊記帳 PWA，支援一次拍多張日本收據由 Gemini AI 自動拆卡辨識、比對未付預訂，並匯出含公式與範本的 Excel。",
+      "url": "./trip-expense/",
+      "openInNewTab": true,
+      "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率"]
     },
     {
       "id": "learning-language",

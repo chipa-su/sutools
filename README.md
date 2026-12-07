@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)
 
 ---
 
@@ -33,8 +33,9 @@
 
 | 卡片名稱 | 標準路徑 | 版本 / 類型 | 開啟方式 | Google Icon | 功能簡介與活文件連結 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.2.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
+| **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.3.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
 | **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.0` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
+| **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援日本多張收據拍照由 Gemini AI（含 4-Hydrogen / 4-Neon）拆卡辨識、未付預訂核對與範本 Excel 匯出（連動 `vault.js` 金鑰保險箱） |
 | **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `2 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含兩張開啟新分頁之主題卡：<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
 | **純淨網頁列印** | [`/web-print/`](web-print/index.html) | `v2.2` | **新分頁** | `print` | 多通道正文擷取、1:1 A4 分頁格線模擬與無干擾列印。工具頂部內建活文件導覽按鈕（保留於主目錄）：<br/>• [互動操作說明 (`guide.html`)](web-print/guide.html)<br/>• [版本演進日誌 (`history.html`)](web-print/history.html) |
 | **智能發票報帳辨識** | [`/invoice-scanner/`](invoice-scanner/index.html) | `BYOK AI` | **新分頁** | `receipt_long` | 台灣電子發票 QR Code 本地條碼直讀結合 Gemini AI 店名與報帳分類辨識，支援單筆編輯與一鍵匯出 Excel 報帳表（連動 `vault.js` 金鑰保險箱） |
@@ -76,18 +77,24 @@ tools/
 │   ├── index.html                      # 主程式 (v6.0)
 │   ├── template-london-35-v4.xlsx      # 倫敦 35 點匯入樣板
 │   └── _archive/                       # 歷史舊版備份區 (v4, v5, v6)
-├── learning-language/                  # 【工具 2】語言學習中心
+├── trip-expense/                       # 【工具 2】旅費記帳 PWA (BYOK Gemini AI + 離線 ExcelJS)
+│   ├── index.html                      # 主程式 (深藍儀表板風 + 連動 vault.js)
+│   ├── exceljs.min.js                  # 按需動態載入之 ExcelJS (含 exceljs-LICENSE.txt)
+│   ├── template.xlsx                   # 旅費統計預設匯出範本
+│   ├── manifest.webmanifest            # PWA 主畫面安裝設定與圖示 (icon-*.png)
+│   └── README.md                       # 使用操作說明
+├── learning-language/                  # 【工具 3】語言學習中心
 │   ├── index.html                      # ★ 次主題選擇入口頁
 │   ├── topics.json                     # ★ 次主題卡片設定檔
 │   ├── japanese.html                   # 冬季旅遊日文實戰手冊
 │   └── english.html                    # 美東旅遊英文實戰手冊
-├── web-print/                          # 【工具 3】純淨網頁列印
+├── web-print/                          # 【工具 4】純淨網頁列印
 │   ├── index.html                      # 主程式 (v2.2)
 │   ├── guide.html                      # ★ 互動操作手冊 (活文件，保留於主目錄)
 │   └── history.html                    # ★ 版本演進日誌 (活文件，保留於主目錄)
-├── invoice-scanner/                    # 【工具 4】智能發票報帳辨識 (BYOK Gemini AI + QR 直讀)
+├── invoice-scanner/                    # 【工具 5】智能發票報帳辨識 (BYOK Gemini AI + QR 直讀)
 │   └── index.html
-├── copier-counter/                     # 【工具 5】影印機計數清單擷取 (BYOK Gemini AI 批次擷取)
+├── copier-counter/                     # 【工具 6】影印機計數清單擷取 (BYOK Gemini AI 批次擷取)
 │   └── index.html
 ├── doc/
 │   ├── spec/                           # 【正式規格書】(分章節撰寫，跨電腦無縫接續基準)
@@ -99,7 +106,8 @@ tools/
 │   └── dev/                            # 【開發計畫區】(plan_<功能名稱>.md)
 │       ├── plan_portal_initial_setup.md
 │       ├── plan_card_layout_refinement.md
-│       └── plan_ai_ocr_tools_integration.md
+│       ├── plan_ai_ocr_tools_integration.md
+│       └── plan_trip_expense_integration.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -113,6 +121,11 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-07 (v1.3.0)**：
+  - **正式整合「旅費記帳 (`trip-expense`)」BYOK AI PWA 工具**（詳見 [`doc/dev/plan_trip_expense_integration.md`](doc/dev/plan_trip_expense_integration.md)）：
+    1. 將原 `trip-expense-app/` 簡化更名為 [`trip-expense/`](trip-expense/index.html)，並於首頁註冊第 6 張緊湊卡片（分類：`旅遊出行`，圖示：`account_balance_wallet`）。
+    2. 全面修補資安弱點：Gemini API Key 改以 `x-goog-api-key` HTTP Header 傳送（移除 URL `?key=`）、消除所有 inline `onclick` 拼接改用頂層事件委派防 DOM XSS、縮圖驗證 `data:image/` 前綴、原圖預覽改用頁內安全 Lightbox、移除 `README.md` 私有部署資訊。
+    3. 統一串接首頁 `assets/js/vault.js` 金鑰保險箱跨分頁自動連動，全站三支 Gemini AI 工具同步新增最新 **`gemini-4-hydrogen`** 與 **`gemini-4-neon`** 模型選項；並完成辨識卡片局部更新、`exceljs.min.js` 按需動態載入與 `server.js` `.webmanifest` MIME 支援。
 - **2026-11-25 (v1.2.0)**：
   - **新增兩項 BYOK Gemini AI 辨識工具**（詳見 [`doc/dev/plan_ai_ocr_tools_integration.md`](doc/dev/plan_ai_ocr_tools_integration.md)）：
     1. 新增 [`invoice-scanner/index.html`](invoice-scanner/index.html)（**智能發票報帳辨識**）與 [`copier-counter/index.html`](copier-counter/index.html)（**影印機計數清單擷取**），並在首頁註冊兩張獨立緊湊卡片（分類：`AI 辨識`）。

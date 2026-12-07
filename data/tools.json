@@ -1,7 +1,7 @@
 {
   "portalTitle": "蘇的工具箱",
   "portalSubtitle": "SU's TOOLBOX",
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-12-07",
   "tools": [
     {
       "id": "trip-planner",
@@ -16,6 +16,20 @@
       "url": "./trip-planner/",
       "openInNewTab": true,
       "tags": ["旅遊", "行程", "地圖", "Excel", "QR Code", "倫敦"]
+    },
+    {
+      "id": "trip-expense",
+      "title": "旅費記帳",
+      "subtitle": "TRIP EXPENSE",
+      "version": "BYOK AI",
+      "category": "旅遊出行",
+      "icon": "account_balance_wallet",
+      "accentColor": "#0F766E",
+      "accentSoft": "#E6F5F3",
+      "description": "手機優先的旅遊記帳 PWA，支援一次拍多張日本收據由 Gemini AI 自動拆卡辨識、比對未付預訂，並匯出含公式與範本的 Excel。",
+      "url": "./trip-expense/",
+      "openInNewTab": true,
+      "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率"]
     },
     {
       "id": "learning-language",
