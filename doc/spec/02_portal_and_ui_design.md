@@ -1,6 +1,6 @@
 # 第 02 章：入口介面與視覺設計規格
 
-> **章節狀態**：✅ 已全數實作完成（v1.3.0 緊湊兩截式卡片與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
+> **章節狀態**：✅ 已全數實作完成（v1.4.0 緊湊兩截式卡片、雙金鑰保險箱與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
 
 ---
 
@@ -49,7 +49,7 @@
    - **主入口 (`data/tools.json`)**：除 **「語言學習中心 (`learning-language`)」** 設為 `"openInNewTab": false`（於原頁面進入第二層次主題頁）外，其餘所有工具卡片皆設為 `"openInNewTab": true`（點擊開啟新分頁並帶入 `target="_blank" rel="noopener noreferrer"`）。
    - **語言學習中心第二頁 (`learning-language/topics.json`)**：所有語言手冊小卡片版面格式與開啟方式完全比照辦理，皆設為 `"openInNewTab": true`（點擊開啟新分頁）。
 4. **靜態資源防快取機制 (Cache-Busting `?v=x.y.z`)**：
-   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html` 與 `learning-language/index.html` 引入 `dashboard.css`、`portal.js`、`vault.js` 及 `data-config-url` 時統一附加版本查詢參數（如 `?v=1.3.0`）。
+   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html` 與 `learning-language/index.html` 引入 `dashboard.css`、`portal.js`、`vault.js` 及 `data-config-url` 時統一附加版本查詢參數（如 `?v=1.4.0`）。
 
 ---
 
@@ -84,10 +84,10 @@
       "icon": "account_balance_wallet",
       "accentColor": "#0F766E",
       "accentSoft": "#E6F5F3",
-      "description": "手機優先的旅遊記帳 PWA，支援一次拍多張日本收據由 Gemini AI 自動拆卡辨識、比對未付預訂，並匯出含公式與範本的 Excel。",
+      "description": "手機優先的旅遊記帳 PWA，支援一次拍多張日本收據由 Gemini AI 自動拆卡辨識、比對未付預訂、跨裝置 GitHub 雲端同步與結案下載 Excel／清理雲端。",
       "url": "./trip-expense/",
       "openInNewTab": true,
-      "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率"]
+      "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率", "雲端同步"]
     },
     {
       "id": "learning-language",

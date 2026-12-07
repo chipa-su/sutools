@@ -38,7 +38,7 @@
 | **行程規劃板 (主程式)** | `trip-planner/index.html` | `旅行計畫表/index.html` | v6.0 版，已完成紅隊 XSS 跳脫修補 |
 | **行程規劃板 (匯入樣板)** | `trip-planner/template-london-35-v4.xlsx` | `旅行計畫表/行程事件匯入樣板_倫敦35點_v4.xlsx` | 倫敦 35 點行程匯入樣板 |
 | **行程規劃板 (舊版備份)** | `trip-planner/_archive/trip-board-v4.html`, `v5.html`, `v6.html` | `旅行計畫表/行程規劃板_v4~v6.html` | 歷史版本歸檔保存 |
-| **旅費記帳 (主程式與 PWA)** | `trip-expense/index.html`, `manifest.webmanifest`, `exceljs.min.js`, `template.xlsx`, `README.md` | `trip-expense-app/` | 深藍專業儀表板風 + 串接 `vault.js` Gemini BYOK + 離線按需 ExcelJS |
+| **旅費記帳 (主程式與 PWA)** | `trip-expense/index.html`, `manifest.webmanifest`, `exceljs.min.js`, `template.xlsx`, `README.md` | `trip-expense-app/` | 深藍專業儀表板風 + 串接 `vault.js` (Gemini BYOK + GitHub `trip-expense-data` 分支雲端同步) + 離線按需 ExcelJS |
 | **語言學習 (次主題入口)** | `learning-language/index.html`, `learning-language/topics.json` | *(全新建置)* | 選擇日文/英文手冊之次主題卡片頁 |
 | **冬季旅遊日文手冊** | `learning-language/japanese.html` | `旅遊日文/旅遊日文.html` | 次主題卡片 1 |
 | **美東旅遊英文手冊** | `learning-language/english.html` | `旅遊日文/旅遊英文.html` | 次主題卡片 2 |

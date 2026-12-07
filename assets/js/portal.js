@@ -234,8 +234,40 @@
     const valInput = document.getElementById('vault-key-value');
     const scopeSelect = document.getElementById('vault-key-scope');
     const statusBox = document.getElementById('vault-status-list');
+    const helpLink = document.getElementById('vault-key-help-link');
+    const hintBox = document.getElementById('vault-key-hint');
 
     if (!openBtn || !backdrop || !window.SuVault) return;
+
+    function updateVaultFieldHints() {
+      if (!nameInput || !valInput) return;
+      if (nameInput.value === 'github_sync_token') {
+        valInput.placeholder = '貼上 GitHub Fine-grained PAT (github_pat_...)...';
+        if (helpLink) {
+          helpLink.href = 'https://github.com/settings/personal-access-tokens/new';
+          helpLink.rel = 'noopener noreferrer';
+          helpLink.textContent = '點此前往 GitHub 建立專用 Token ↗';
+        }
+        if (hintBox) {
+          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → sutools，Permissions 僅開 Contents: Read and write。';
+        }
+      } else {
+        valInput.placeholder = '貼上您的 Gemini API Key (AIza...)...';
+        if (helpLink) {
+          helpLink.href = 'https://aistudio.google.com/app/apikey';
+          helpLink.rel = 'noopener noreferrer';
+          helpLink.textContent = '點此前往 Google AI Studio 免費取用 ↗';
+        }
+        if (hintBox) {
+          hintBox.textContent = '用於發票辨識、影印機讀數與旅費收據 AI 辨識。';
+        }
+      }
+    }
+
+    if (nameInput) {
+      nameInput.addEventListener('change', updateVaultFieldHints);
+      updateVaultFieldHints();
+    }
 
     function refreshVaultStatus() {
       if (!statusBox) return;

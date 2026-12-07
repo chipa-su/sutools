@@ -26,10 +26,10 @@
       "icon": "account_balance_wallet",
       "accentColor": "#0F766E",
       "accentSoft": "#E6F5F3",
-      "description": "手機優先的旅遊記帳 PWA，支援一次拍多張日本收據由 Gemini AI 自動拆卡辨識、比對未付預訂，並匯出含公式與範本的 Excel。",
+      "description": "手機優先的旅遊記帳 PWA，支援一次拍多張日本收據由 Gemini AI 自動拆卡辨識、比對未付預訂、跨裝置 GitHub 雲端同步與結案下載 Excel／清理雲端。",
       "url": "./trip-expense/",
       "openInNewTab": true,
-      "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率"]
+      "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率", "雲端同步"]
     },
     {
       "id": "learning-language",
