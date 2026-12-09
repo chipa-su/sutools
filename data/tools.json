@@ -1,7 +1,7 @@
 {
   "portalTitle": "蘇的工具箱",
   "portalSubtitle": "SU's TOOLBOX",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-09",
   "tools": [
     {
       "id": "trip-planner",
@@ -35,15 +35,15 @@
       "id": "learning-language",
       "title": "語言學習中心",
       "subtitle": "LANGUAGE HUB",
-      "version": "2 主題",
+      "version": "3 主題",
       "category": "語言學習",
       "icon": "translate",
       "accentColor": "#2F9E44",
       "accentSoft": "#E9F5EC",
-      "description": "高對比、老花眼友善的實戰外語會話手冊集。點擊進入次主題頁面選擇「冬季旅遊日文」或「美東旅遊英文」。",
+      "description": "集中收錄「日文歌詞對讀簿 (BYOK AI)」與高對比旅遊實戰會話手冊（冬季旅遊日文、美東旅遊英文）。點擊進入次主題頁面挑選學習工具。",
       "url": "./learning-language/",
       "openInNewTab": false,
-      "tags": ["日文", "英文", "旅遊會話", "語言學習", "發音"]
+      "tags": ["日文", "英文", "歌詞", "旅遊會話", "語言學習", "發音", "Gemini", "AI"]
     },
     {
       "id": "web-print",

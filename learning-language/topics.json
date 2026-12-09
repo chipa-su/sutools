@@ -1,8 +1,22 @@
 {
   "hubTitle": "語言學習中心",
   "hubSubtitle": "LANGUAGE LEARNING HUB",
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-12-09",
   "topics": [
+    {
+      "id": "jpn-lyricbook",
+      "title": "日文歌詞對讀簿",
+      "subtitle": "JPN LYRICBOOK",
+      "version": "BYOK AI",
+      "category": "日語學習",
+      "icon": "lyrics",
+      "accentColor": "#0B7285",
+      "accentSoft": "#E3F3F5",
+      "description": "串接 Gemini AI 自動為日文歌詞標註假名讀音、羅馬拼音、八大詞性色標與中文翻譯，支援生字簿 N5 例句、默寫測驗、PDF 列印與 GitHub Private Repo 跨裝置同步。",
+      "url": "../jpn-lyricbook/",
+      "openInNewTab": true,
+      "tags": ["日文", "歌詞", "翻譯", "假名", "羅馬拼音", "詞性", "生字簿", "Gemini", "AI", "PDF"]
+    },
     {
       "id": "japanese-winter",
       "title": "冬季旅遊日文實戰手冊",

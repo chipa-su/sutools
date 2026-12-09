@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)（另含架構構想草案：[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)）
 
 ---
 
@@ -33,10 +33,10 @@
 
 | 卡片名稱 | 標準路徑 | 版本 / 類型 | 開啟方式 | Google Icon | 功能簡介與活文件連結 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.4.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 雙金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
+| **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.5.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 雙金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
 | **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.0` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
 | **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援日本多張收據拍照由 Gemini AI（含 4-Hydrogen / 4-Neon）拆卡辨識、GitHub 獨立分支跨裝置同步、下載最新版 Excel 與結案清理雲端資料 |
-| **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `2 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含兩張開啟新分頁之主題卡：<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
+| **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `3 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含三張開啟新分頁之主題卡：<br/>• [日文歌詞對讀簿 (`../jpn-lyricbook/`)](jpn-lyricbook/index.html) — BYOK Gemini AI 歌詞分詞、假名、羅馬拼音、詞性、生字簿 N5 例句與 Private Repo 同步<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
 | **純淨網頁列印** | [`/web-print/`](web-print/index.html) | `v2.2` | **新分頁** | `print` | 多通道正文擷取、1:1 A4 分頁格線模擬與無干擾列印。工具頂部內建活文件導覽按鈕（保留於主目錄）：<br/>• [互動操作說明 (`guide.html`)](web-print/guide.html)<br/>• [版本演進日誌 (`history.html`)](web-print/history.html) |
 | **智能發票報帳辨識** | [`/invoice-scanner/`](invoice-scanner/index.html) | `BYOK AI` | **新分頁** | `receipt_long` | 台灣電子發票 QR Code 本地條碼直讀結合 Gemini AI 店名與報帳分類辨識，支援單筆編輯與一鍵匯出 Excel 報帳表（連動 `vault.js` 金鑰保險箱） |
 | **影印機計數清單擷取** | [`/copier-counter/`](copier-counter/index.html) | `BYOK AI` | **新分頁** | `document_scanner` | 批次上傳事務機計數清單照片，透過 Gemini AI 自動擷取右上角日期與黑白/全彩讀數，一鍵複製貼入 Excel（連動 `vault.js` 金鑰保險箱） |
@@ -85,9 +85,16 @@ tools/
 │   └── README.md                       # 使用操作說明
 ├── learning-language/                  # 【工具 3】語言學習中心
 │   ├── index.html                      # ★ 次主題選擇入口頁
-│   ├── topics.json                     # ★ 次主題卡片設定檔
+│   ├── topics.json                     # ★ 次主題卡片設定檔 (3 主題)
 │   ├── japanese.html                   # 冬季旅遊日文實戰手冊
 │   └── english.html                    # 美東旅遊英文實戰手冊
+├── jpn-lyricbook/                      # 【語言學習次主題】日文歌詞對讀簿 (BYOK Gemini AI + Private Repo)
+│   ├── index.html                      # 主程式 (深藍儀表板頂部列 + 嚴格 CSP)
+│   ├── app.css                         # 獨立樣式表 (保留日文排版紙張與暗黑模式)
+│   ├── byok-shim.js                    # 串接 vault.js (Gemini 4 + GitHub Private Repo 同步層)
+│   ├── app.js                          # 歌詞對讀、生字簿、默寫、PDF/HTML/CSV 輸出主引擎
+│   ├── vendor/                         # 本地離線 PDF 套件 (html2canvas.min.js, jspdf.umd.min.js)
+│   └── README.md                       # 使用與設定說明（註：本機 data/ 備份已由 .gitignore 排除）
 ├── web-print/                          # 【工具 4】純淨網頁列印
 │   ├── index.html                      # 主程式 (v2.2)
 │   ├── guide.html                      # ★ 互動操作手冊 (活文件，保留於主目錄)
@@ -108,7 +115,9 @@ tools/
 │       ├── plan_card_layout_refinement.md
 │       ├── plan_ai_ocr_tools_integration.md
 │       ├── plan_trip_expense_integration.md
-│       └── plan_trip_expense_cloud_sync.md
+│       ├── plan_trip_expense_cloud_sync.md
+│       ├── plan_jpn_lyricbook_integration.md
+│       └── plan_personal_ledger_architecture.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -122,6 +131,13 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-09 (v1.5.0)**：
+  - **正式整合「日文歌詞對讀簿 (`jpn-lyricbook`)」BYOK Gemini AI 教學應用**（詳見 [`doc/dev/plan_jpn_lyricbook_integration.md`](doc/dev/plan_jpn_lyricbook_integration.md)）：
+    1. 收錄於「語言學習中心 ([`learning-language/topics.json`](learning-language/topics.json))」成為第 3 張次主題卡片（Icon：`lyrics`），首頁語言學習中心卡片同步更新為 `3 主題`；全站靜態資源防快取升級至 `?v=1.5.0`。
+    2. 全面改接 **Google Gemini REST API**（HTTP Header `x-goog-api-key`、支援 `gemini-4-hydrogen` / `gemini-4-neon` / `2.5` 系列雙層主力＋快速模型、自動濾除思考模型 `thought` 段落與 429/503 退避重試）。
+    3. 全面連動首頁集中式 `assets/js/vault.js` 金鑰保險箱，共用 `gemini_api_key` 與 `github_sync_token`（於 Fine-grained PAT 複選 `sutools` 與私人 `lyrics-data` Private Repo），移除子頁面明文金鑰輸入框與舊版殘留金鑰。
+    4. 重構為免編譯純前端架構（`index.html`、`app.css`、`byok-shim.js`、`app.js`、`vendor/`），頁面套用嚴格 CSP（`script-src 'self'` 零內嵌腳本）、頂部對齊深藍專業儀表板與 Material Symbols Outlined、內部完整保留優雅日文閱讀紙張與暗黑模式、並新增「立即列印本頁」功能。
+    5. 資安加固：將商業版權歌詞備份路徑 `jpn-lyricbook/data/` 加入 `.gitignore` 與 `server.js` HTTP 403 黑名單；`server.js` 升級 `fs.realpath.native` 二次黑名單驗證；完成跨模型（Flash）紅隊審查（0 Blocker）並全數修補併發快取鎖、ReDoS 防護與 CSV 公式注入保護。
 - **2026-12-07 (v1.4.0)**：
   - **新增「旅費記帳 (`trip-expense`)」GitHub Repo 跨裝置雲端同步與結案清理功能**（詳見 [`doc/dev/plan_trip_expense_cloud_sync.md`](doc/dev/plan_trip_expense_cloud_sync.md)）：
     1. 首頁金鑰保險箱擴充支援 `github_sync_token`（Fine-grained PAT，權限僅限 `sutools` 單一 Repo 之 Contents 讀寫），並於選擇金鑰類型時動態切換申請連結與指引。

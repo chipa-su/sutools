@@ -49,7 +49,8 @@ const BLOCKED_PATTERNS = [
   /credentials/i,
   /\.key$/i,
   /\.pem$/i,
-  /\.(sqlite3?|db)(-shm|-wal|-journal)?$/i
+  /\.(sqlite3?|db)(-shm|-wal|-journal)?$/i,
+  /^jpn-lyricbook\/data(\/|$)/i
 ];
 
 function setSecurityHeaders(res) {
@@ -152,7 +153,8 @@ const server = http.createServer((req, res) => {
       return sendError(res, 403, 'Forbidden: Access to sensitive resource denied');
     }
 
-    fs.realpath(safeTarget, (realErr, realTarget) => {
+    const resolveRealpath = fs.realpath.native || fs.realpath;
+    resolveRealpath(safeTarget, (realErr, realTarget) => {
       if (realErr) {
         if (decodedPathname === '/') {
           setSecurityHeaders(res);
@@ -177,6 +179,12 @@ const server = http.createServer((req, res) => {
 
       if (realTarget !== ROOT_DIR && !realTarget.startsWith(rootWithSep)) {
         return sendError(res, 403, 'Forbidden: Symlink traversal blocked');
+      }
+
+      // realpath 解析後（含 Symlink 與 Windows 8.3 短檔名）再次執行敏感檔案黑名單驗證
+      const realRel = path.relative(ROOT_DIR, realTarget).replace(/\\/g, '/');
+      if (realRel.startsWith('..') || isBlockedRelativePath(realRel)) {
+        return sendError(res, 403, 'Forbidden: Access to sensitive realpath denied');
       }
 
       fs.stat(realTarget, (fileErr, fileStats) => {

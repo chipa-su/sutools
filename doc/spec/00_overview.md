@@ -1,7 +1,7 @@
 # 📘 蘇的工具箱 (SU's TOOLBOX) — 系統規格書總目錄 (Spec Index)
 
-> **最後同步日期**：2026-12-07  
-> **目前專案階段**：`Phase 1.4 (v1.4.0) — 旅費記帳 (trip-expense) 新增 GitHub Repo 獨立分支雲端跨裝置同步與結案清理功能完工`
+> **最後同步日期**：2026-12-09  
+> **目前專案階段**：`Phase 1.5 (v1.5.0) — 整合「日文歌詞對讀簿 (jpn-lyricbook)」BYOK Gemini AI 應用至語言學習中心並串接 GitHub Private Repo 同步完工`
 
 ---
 
@@ -26,12 +26,12 @@
 
 | 模組 / 項目 | 目前實作現況 (As-Is Reality) | 目標規格狀態 (To-Be Target) | 狀態標記 | 對應開發計畫 |
 | :--- | :--- | :--- | :--- | :--- |
-| **本地開發伺服器** | 已建立 `server.js` (v1.2 紅隊加固版，含 `.webmanifest` MIME)、`start-server.ps1/.bat`、`stop-server.ps1/.bat` | 本地 `127.0.0.1:8080` 預覽與健康檢查 `/__health` | ✅ **已實作完成** | [plan_trip_expense_integration.md](../dev/plan_trip_expense_integration.md) |
+| **本地開發伺服器** | 已建立 `server.js` (v1.3 紅隊加固版：含 `realpath.native` 二次黑名單驗證、`.webmanifest` MIME 與 `jpn-lyricbook/data/` 阻擋)、`start-server.ps1/.bat`、`stop-server.ps1/.bat` | 本地 `127.0.0.1:8080` 預覽與健康檢查 `/__health` | ✅ **已實作完成** | [plan_jpn_lyricbook_integration.md](../dev/plan_jpn_lyricbook_integration.md) |
 | **文件與治理架構** | 已建立 `doc/spec/`、`doc/dev/`、`DESIGN.md`、`AGENTS.md` | 計畫先行、完工回寫 Spec、README 同步更新 | ✅ **已實作完成** | [plan_portal_initial_setup.md](../dev/plan_portal_initial_setup.md) |
-| **主入口首頁** | 已建立 `index.html` (含 `?v=1.4.0` 防快取與雙金鑰保險箱)、`data/tools.json` (6 張工具卡片)、`assets/css/dashboard.css`、`assets/js/portal.js`、`assets/js/vault.js` | 深藍專業儀表板首頁 + 上白下滿版灰兩截式緊湊卡片 + 集中式 BYOK 金鑰保險箱 (`gemini_api_key`、`github_sync_token`) | ✅ **已實作完成** | [plan_trip_expense_cloud_sync.md](../dev/plan_trip_expense_cloud_sync.md) |
+| **主入口首頁** | 已建立 `index.html` (含 `?v=1.5.0` 防快取與雙金鑰保險箱)、`data/tools.json` (6 張工具卡片)、`assets/css/dashboard.css`、`assets/js/portal.js`、`assets/js/vault.js` | 深藍專業儀表板首頁 + 上白下滿版灰兩截式緊湊卡片 + 集中式 BYOK 金鑰保險箱 (`gemini_api_key`、`github_sync_token`) | ✅ **已實作完成** | [plan_jpn_lyricbook_integration.md](../dev/plan_jpn_lyricbook_integration.md) |
 | **工具 1：行程規劃板** | 位於 `trip-planner/index.html` 與 `template-london-35-v4.xlsx`，舊版已歸檔於 `trip-planner/_archive/` | `trip-planner/` 標準化結構（首頁卡片點擊開啟新分頁），並已完成紅隊 XSS 跳脫加固 | ✅ **已實作完成** | [plan_portal_initial_setup.md](../dev/plan_portal_initial_setup.md) |
 | **工具 2：旅費記帳 (PWA)** | 位於 `trip-expense/index.html`、`manifest.webmanifest`、`exceljs.min.js`（按需載入）、`template.xlsx`、`README.md` | 深藍儀表板風＋Material Icons、串接 `vault.js`（Gemini 4 + GitHub 獨立分支 `trip-expense-data` 跨裝置智慧合併同步與結案刪除雲端檔案） | ✅ **已實作完成** | [plan_trip_expense_cloud_sync.md](../dev/plan_trip_expense_cloud_sync.md) |
-| **工具 3：語言學習中心** | 位於 `learning-language/index.html` + `topics.json`，連結 `japanese.html` 與 `english.html` | 主頁點擊原頁進入次主題頁；次主題頁小卡片比照緊湊格式且點擊開啟新分頁 | ✅ **已實作完成** | [plan_card_layout_refinement.md](../dev/plan_card_layout_refinement.md) |
+| **工具 3：語言學習中心（含日文歌詞對讀簿）** | 位於 `learning-language/index.html` + `topics.json`（3 主題），連結 `../jpn-lyricbook/`、`japanese.html` 與 `english.html`；`jpn-lyricbook/` 為免編譯純前端（`index.html`、`app.css`、`byok-shim.js`、`app.js`、`vendor/`） | 主頁點擊原頁進入次主題頁；次主題卡點擊開新分頁；`jpn-lyricbook` 採嚴格 CSP (`script-src 'self'`)、串接 `vault.js` 共用 Gemini 4 與 GitHub Private Repo (`lyrics-data`) 跨裝置同步 | ✅ **已實作完成** | [plan_jpn_lyricbook_integration.md](../dev/plan_jpn_lyricbook_integration.md) |
 | **工具 4：純淨網頁列印** | 位於 `web-print/index.html`，活文件 `guide.html` 與 `history.html` 均保留在 `web-print/` 主目錄 | `web-print/` 標準化結構（首頁卡片點擊開啟新分頁）、活文件保留於第一層目錄且工具內建頂部導覽 | ✅ **已實作完成** | [plan_portal_initial_setup.md](../dev/plan_portal_initial_setup.md) |
 | **工具 5：智能發票報帳辨識** | 位於 `invoice-scanner/index.html` | 深藍專業儀表板視覺、Google Material Icons、串接 `vault.js` BYOK 金鑰保險箱（含 Gemini 4 Hydrogen/Neon）、`x-goog-api-key` Header 傳遞與 DOM XSS 跳脫 | ✅ **已實作完成** | [plan_ai_ocr_tools_integration.md](../dev/plan_ai_ocr_tools_integration.md) |
 | **工具 6：影印機計數清單擷取** | 位於 `copier-counter/index.html` | 深藍專業儀表板視覺、Google Material Icons、串接 `vault.js` BYOK 金鑰保險箱（含 Gemini 4 Hydrogen/Neon）、`x-goog-api-key` Header 傳遞與 DOM XSS 跳脫 | ✅ **已實作完成** | [plan_ai_ocr_tools_integration.md](../dev/plan_ai_ocr_tools_integration.md) |

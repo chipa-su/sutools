@@ -10,8 +10,8 @@
 1. **僅綁定本機迴路 (`127.0.0.1`)**：不對外網或區網 (`0.0.0.0`) 開放，防止同 Wi-Fi 下的其他裝置掃描存取。
 2. **嚴格的目錄穿越與 NTFS 資料流防護 (Path Traversal & ADS Prevention)**：
    - 拒絕任何包含 `\0`（Null Byte）、`:`（Windows NTFS `::$DATA` 替代資料流或磁碟代號）、`..` 父目錄穿越或尾端句點/空白之請求。
-   - 先透過 `path.resolve(ROOT_DIR, relativeReqPath)` 與 `fs.realpath` 強制驗證目標位於專案根目錄內，再以正規化後的 `path.relative(ROOT_DIR, safeTarget)` 進行黑名單比對（徹底阻絕 `/.%2fserver.js` 等編碼繞過）。
-3. **敏感檔案黑名單 (Sensitive File Blocklist)**：禁止透過 HTTP 讀取任何以 `.` 開頭的隱藏檔或系統控制檔（如 `.git/`、`.env`、`.gitignore`、`.server.pid`、`server.js`、`*.ps1`、`*.bat`、`config.local.js`、`*.private.json`、`*secret*`、`*credentials*`、`*.sqlite*`、`*.db*` 及其 `-wal`/`-shm` 檔案）。
+   - 先透過 `path.resolve(ROOT_DIR, relativeReqPath)` 驗證邊界與黑名單，並透過 `fs.realpath.native` 解析真實路徑（防範 Symlink 與 Windows 8.3 短檔名繞過）後再次執行 `isBlockedRelativePath()` 二次驗證（徹底阻絕 `/.%2fserver.js` 等編碼與路徑繞過）。
+3. **敏感檔案黑名單 (Sensitive File Blocklist)**：禁止透過 HTTP 讀取任何以 `.` 開頭的隱藏檔或系統控制檔（如 `.git/`、`.env`、`.gitignore`、`.server.pid`、`server.js`、`*.ps1`、`*.bat`、`config.local.js`、`*.private.json`、`*secret*`、`*credentials*`、`*.sqlite*`、`*.db*` 及其 `-wal`/`-shm` 檔案）以及本機著作權備份目錄 `jpn-lyricbook/data/`。
 4. **僅允許安全 HTTP 方法**：只接受 `GET` 與 `HEAD`，其餘方法一律回傳 `405 Method Not Allowed`。
 5. **內建安全回應標頭 (Security Headers)**：
    - `X-Content-Type-Options: nosniff`
@@ -27,9 +27,9 @@
 
 1. **前端零機密 (No Secrets in Frontend)**：GitHub Pages 上任何 HTML/JS/JSON 皆為公開可讀，嚴禁將任何 API Key 或密碼寫死於原始碼中。
 2. **BYOK 本地金鑰保險箱 (`assets/js/vault.js`) 集中管理與 API Header 傳遞規範**：
-   - **首頁集中管理、子分頁零重複輸入框**：所有需要外部 API 金鑰或雲端同步 Token（`gemini_api_key` 供 `trip-expense`、`invoice-scanner`、`copier-counter` 使用；`github_sync_token` 供 `trip-expense` 寫入／刪除 `trip-expense-data` 獨立分支使用）的小工具，**不在子工具頁面重複放置金鑰輸入框**，一律由工具箱首頁右上角「🔑 金鑰保險箱 (BYOK)」集中設定並透過 `assets/js/vault.js` 跨新分頁自動連動（支援 8 小時 TTL 自動過期銷毀之暫存模式與本機長期記憶模式，並透過 `storage` 事件即時同步跨分頁狀態）。
-   - 子工具頂部導覽列僅呈現「金鑰連動狀態指示徽章」與最新 Gemini 辨識引擎選擇器（`gemini-4-hydrogen`、`gemini-4-neon`、`gemini-2.5-flash`、`gemini-2.5-flash-lite`、`gemini-2.5-pro`）。
-   - 呼叫 Google Gemini API 與 GitHub REST API 時，**嚴禁將金鑰串接於 URL Query String (`?key=...`)**，強制改由 HTTP Request Header（`x-goog-api-key` / `Authorization: Bearer`）傳遞；且 `trip-expense` 雲端同步刻意排除收據縮圖（僅傳文字帳務 JSON），降低公開 Repo 影像隱私風險。
+   - **首頁集中管理、子分頁零重複輸入框**：所有需要外部 API 金鑰或雲端同步 Token（`gemini_api_key` 供 `jpn-lyricbook`、`trip-expense`、`invoice-scanner`、`copier-counter` 使用；`github_sync_token` 供 `trip-expense` 寫入 `sutools` 獨立分支與 `jpn-lyricbook` 讀寫私人 Private Repo `lyrics-data` 使用）的小工具，**不在子工具頁面重複放置金鑰輸入框**，一律由工具箱首頁右上角「🔑 金鑰保險箱 (BYOK)」集中設定並透過 `assets/js/vault.js` 跨新分頁自動連動（支援 8 小時 TTL 自動過期銷毀之暫存模式與本機長期記憶模式，並透過 `storage` 事件即時同步跨分頁狀態）。
+   - 子工具頂部導覽列僅呈現「金鑰／雲端連動狀態指示徽章」與最新 Gemini 辨識引擎選擇器（`gemini-4-hydrogen`、`gemini-4-neon`、`gemini-2.5-flash`、`gemini-2.5-flash-lite`、`gemini-2.5-pro`）。
+   - 呼叫 Google Gemini API 與 GitHub REST API 時，**嚴禁將金鑰串接於 URL Query String (`?key=...`)**，強制改由 HTTP Request Header（`x-goog-api-key` / `Authorization: Bearer`）傳遞；`trip-expense` 雲端同步刻意排除收據縮圖（僅傳文字帳務 JSON），`jpn-lyricbook` 則強制將含著作權歌詞資料存於獨立 **Private Repo**（測試連線主動警告非 Private 狀態）並採嚴格 CSP (`script-src 'self'`)。
 3. **外部連結與防 XSS 規範**：
    - 所有外部連結（含 `https://s2design.com.tw/`）強制加上 `target="_blank" rel="noopener noreferrer"`，防止 Tabnabbing 釣魚劫持。
    - 渲染 JSON 卡片與搜尋過濾時，一律使用 `textContent` / `createElement` 等安全 DOM API，禁止將未過濾字串直接餵給 `innerHTML`。

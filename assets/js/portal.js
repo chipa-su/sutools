@@ -249,7 +249,7 @@
           helpLink.textContent = '點此前往 GitHub 建立專用 Token ↗';
         }
         if (hintBox) {
-          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → sutools，Permissions 僅開 Contents: Read and write。';
+          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → 勾選 sutools（旅費同步）與 lyrics-data（私人歌詞庫），Permissions 僅開 Contents: Read and write。';
         }
       } else {
         valInput.placeholder = '貼上您的 Gemini API Key (AIza...)...';
@@ -259,7 +259,7 @@
           helpLink.textContent = '點此前往 Google AI Studio 免費取用 ↗';
         }
         if (hintBox) {
-          hintBox.textContent = '用於發票辨識、影印機讀數與旅費收據 AI 辨識。';
+          hintBox.textContent = '用於日文歌詞對讀簿、旅費收據、發票辨識與影印機讀數 AI 辨識。';
         }
       }
     }

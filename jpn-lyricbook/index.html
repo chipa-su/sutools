@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>日文歌詞對讀簿｜蘇的工具箱 / SU's TOOLBOX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" id="app-fonts" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=LXGW+WenKai+TC:wght@400&family=Noto+Sans+TC:wght@400;500;700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,450,0,0" />
+  <link rel="stylesheet" id="app-css-link" href="./app.css?v=1.5.0" />
+</head>
+<body>
+
+  <!-- ── 蘇的工具箱標準深藍專業儀表板頂部列 ─────────────────────── -->
+  <header class="toolbox-header">
+    <div class="tb-inner">
+      <div class="tb-brand">
+        <div class="tb-logo" aria-hidden="true">
+          <span class="material-symbols-outlined">lyrics</span>
+        </div>
+        <div class="tb-titles">
+          <span class="tb-eyebrow">SU's TOOLBOX / JPN LYRICBOOK · BYOK AI</span>
+          <div class="tb-title-row">
+            <span class="tb-h1">日文歌詞對讀簿</span>
+            <span class="tb-sub">日文 ⇄ 中文</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tb-actions">
+        <a href="../" class="tb-pill" id="vault-gemini-badge" title="前往蘇的工具箱首頁管理 Gemini API 金鑰">
+          <span class="material-symbols-outlined">key</span>
+          <span class="tb-pill-text">檢查金鑰中…</span>
+        </a>
+        <button type="button" class="tb-pill" id="vault-gh-badge" title="檢視或調整 GitHub Private Repo 同步設定">
+          <span class="material-symbols-outlined">cloud_sync</span>
+          <span class="tb-pill-text">雲端檢查中…</span>
+        </button>
+        <button type="button" class="tb-icon-btn" id="btn-sync-now" title="立即向 GitHub Private Repo 重新拉取最新歌曲" aria-label="立即同步" hidden>
+          <span class="material-symbols-outlined">sync</span>
+        </button>
+        <button type="button" class="tb-icon-btn" id="btn-theme" title="切換亮色／暗色模式" aria-label="切換明暗主題">
+          <span class="material-symbols-outlined" id="theme-icon">dark_mode</span>
+        </button>
+        <button type="button" class="tb-btn" id="btn-conn">
+          <span class="material-symbols-outlined">tune</span>
+          <span>連線與引擎</span>
+        </button>
+        <a href="../learning-language/" class="tb-btn ghost" title="返回語言學習中心">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span class="tb-back-label">語言學習中心</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── 歌詞操作工具列 ─────────────────────── -->
+  <div class="bar" role="toolbar" aria-label="歌詞操作工具列">
+    <div class="bar-in">
+      <select class="song" id="song-select" aria-label="選擇歌曲"></select>
+      <button type="button" class="btn" id="btn-lib"><span class="material-symbols-outlined">library_music</span><span>歌曲庫</span></button>
+      <button type="button" class="btn" id="btn-vb"><span class="material-symbols-outlined">menu_book</span><span>生字簿</span></button>
+      <button type="button" class="btn primary" id="btn-new"><span class="material-symbols-outlined">add</span><span>新增歌曲</span></button>
+      <span class="grow"></span>
+      <span class="status" id="status"></span>
+      <button type="button" class="btn" id="btn-reanalyze" hidden><span class="material-symbols-outlined">auto_awesome</span><span>AI 重新分析</span></button>
+      <button type="button" class="btn" id="btn-edit"><span class="material-symbols-outlined">edit</span><span id="btn-edit-lbl">編輯模式</span></button>
+      <button type="button" class="btn" id="btn-full"><span class="material-symbols-outlined">article</span><span>全文編輯</span></button>
+      <button type="button" class="btn" id="btn-settings"><span class="material-symbols-outlined">text_fields</span><span>顯示設定</span></button>
+      <button type="button" class="btn" id="btn-export"><span class="material-symbols-outlined">print</span><span>輸出／列印</span></button>
+    </div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+  <div class="progress" id="progress" hidden></div>
+  <div class="notice" id="notice" hidden></div>
+
+  <main>
+    <div class="sheet" id="sheet"></div>
+    <section class="vsec" id="vsec" aria-label="生字簿"></section>
+  </main>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="側邊設定面板"></aside>
+  <section class="modal" id="modal" hidden role="dialog" aria-modal="true"></section>
+  <div class="pop" id="pop" hidden role="dialog" aria-label="詞彙詳情"></div>
+  <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+  <!-- 集中式金鑰保險箱 + Gemini / GitHub Private Repo 平台層 + 主程式 -->
+  <script src="../assets/js/vault.js?v=1.5.0"></script>
+  <script src="./byok-shim.js?v=1.5.0"></script>
+  <script src="./app.js?v=1.5.0"></script>
+</body>
+</html>

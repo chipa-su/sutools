@@ -8,6 +8,9 @@
 config.local.js
 data/*.private.json
 
+# 🎵 私人／著作權備份資料（絕不可提交至公開 Repo）
+jpn-lyricbook/data/
+
 # 🗄️ SQLite 本地資料庫檔案（未來擴充資料庫分支時保護實例資料）
 *.sqlite
 *.sqlite3

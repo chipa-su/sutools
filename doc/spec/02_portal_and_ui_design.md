@@ -1,6 +1,6 @@
 # 第 02 章：入口介面與視覺設計規格
 
-> **章節狀態**：✅ 已全數實作完成（v1.4.0 緊湊兩截式卡片、雙金鑰保險箱與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
+> **章節狀態**：✅ 已全數實作完成（v1.5.0 緊湊兩截式卡片、雙金鑰保險箱、3 主題語言學習中心與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
 
 ---
 
@@ -35,6 +35,7 @@
      - 行程規劃板 (`trip-planner`)：`map`
      - 旅費記帳 (`trip-expense`)：`account_balance_wallet`
      - 語言學習中心 (`learning-language`)：`translate`
+       - 日文歌詞對讀簿 (`jpn-lyricbook`)：`lyrics`
        - 冬季旅遊日文手冊：`flight_takeoff`
        - 美東旅遊英文手冊：`record_voice_over`
      - 純淨網頁列印 (`web-print`)：`print`
@@ -49,7 +50,7 @@
    - **主入口 (`data/tools.json`)**：除 **「語言學習中心 (`learning-language`)」** 設為 `"openInNewTab": false`（於原頁面進入第二層次主題頁）外，其餘所有工具卡片皆設為 `"openInNewTab": true`（點擊開啟新分頁並帶入 `target="_blank" rel="noopener noreferrer"`）。
    - **語言學習中心第二頁 (`learning-language/topics.json`)**：所有語言手冊小卡片版面格式與開啟方式完全比照辦理，皆設為 `"openInNewTab": true`（點擊開啟新分頁）。
 4. **靜態資源防快取機制 (Cache-Busting `?v=x.y.z`)**：
-   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html` 與 `learning-language/index.html` 引入 `dashboard.css`、`portal.js`、`vault.js` 及 `data-config-url` 時統一附加版本查詢參數（如 `?v=1.4.0`）。
+   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html`、`learning-language/index.html` 與 `jpn-lyricbook/index.html` 引入樣式、腳本及設定檔時統一附加版本查詢參數（目前為 `?v=1.5.0`）。
 
 ---
 
@@ -59,7 +60,7 @@
 {
   "portalTitle": "蘇的工具箱",
   "portalSubtitle": "SU's TOOLBOX",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-09",
   "tools": [
     {
       "id": "trip-planner",
@@ -93,15 +94,15 @@
       "id": "learning-language",
       "title": "語言學習中心",
       "subtitle": "LANGUAGE HUB",
-      "version": "2 主題",
+      "version": "3 主題",
       "category": "語言學習",
       "icon": "translate",
       "accentColor": "#2F9E44",
       "accentSoft": "#E9F5EC",
-      "description": "高對比、老花眼友善的實戰外語會話手冊集。點擊進入次主題頁面選擇「冬季旅遊日文」或「美東旅遊英文」。",
+      "description": "集中收錄「日文歌詞對讀簿 (BYOK AI)」與高對比旅遊實戰會話手冊（冬季旅遊日文、美東旅遊英文）。點擊進入次主題頁面挑選學習工具。",
       "url": "./learning-language/",
       "openInNewTab": false,
-      "tags": ["日文", "英文", "旅遊會話", "語言學習", "發音"]
+      "tags": ["日文", "英文", "歌詞", "旅遊會話", "語言學習", "發音", "Gemini", "AI"]
     },
     {
       "id": "web-print",
