@@ -27,7 +27,7 @@
 
 1. **前端零機密 (No Secrets in Frontend)**：GitHub Pages 上任何 HTML/JS/JSON 皆為公開可讀，嚴禁將任何 API Key 或密碼寫死於原始碼中。
 2. **BYOK 本地金鑰保險箱 (`assets/js/vault.js`) 集中管理與 API Header 傳遞規範**：
-   - **首頁集中管理、子分頁零重複輸入框**：所有需要外部 API 金鑰或雲端同步 Token（`gemini_api_key` 供 `personal-ledger`、`jpn-lyricbook`、`trip-expense`、`invoice-scanner`、`copier-counter` 使用；`github_ledger_token` 依最小權限原則僅授權 `personal-ledger` 讀寫獨立私有 Repo `su-private-data`；`github_sync_token` 供 `trip-expense` 寫入 `sutools` 獨立分支與 `jpn-lyricbook` 讀寫私人 Private Repo `lyrics-data` 使用）的小工具，**不在子工具頁面重複放置金鑰輸入框**，一律由工具箱首頁右上角「🔑 金鑰保險箱 (BYOK)」集中設定並透過 `assets/js/vault.js` 跨新分頁自動連動（支援 8 小時 TTL 自動過期銷毀之暫存模式與本機長期記憶模式，並透過 `storage` 事件即時同步跨分頁狀態）。
+   - **首頁集中管理、子分頁零重複輸入框**：所有需要外部 API 金鑰或雲端同步 Token（`gemini_api_key` 供 `personal-ledger`、`jpn-lyricbook`、`trip-expense`、`invoice-scanner`、`copier-counter` 使用；`github_sync_token` 供 `trip-expense`、`jpn-lyricbook` 與 `personal-ledger` 共用，並支援選配獨立 `github_ledger_token` 覆寫隔離 `su-private-data`）的小工具，**不在子工具頁面重複放置金鑰輸入框**，一律由工具箱首頁右上角「🔑 金鑰保險箱 (BYOK)」集中設定並透過 `assets/js/vault.js` 跨新分頁自動連動（支援 8 小時 TTL 自動過期銷毀之暫存模式與本機長期記憶模式，並透過 `storage` 事件即時同步跨分頁狀態）。
    - 子工具頂部導覽列僅呈現「金鑰／雲端連動狀態指示徽章」與最新 Gemini 辨識引擎選擇器（`gemini-4-hydrogen`、`gemini-4-neon`、`gemini-2.5-flash`、`gemini-2.5-flash-lite`、`gemini-2.5-pro`）。
    - 呼叫 Google Gemini API 與 GitHub REST API 時，**嚴禁將金鑰串接於 URL Query String (`?key=...`)**，強制改由 HTTP Request Header（`x-goog-api-key` / `Authorization: Bearer`）傳遞；`trip-expense` 雲端同步刻意排除收據縮圖（僅傳文字帳務 JSON），`personal-ledger` 將帳目與壓縮憑證圖完全隔離於獨立 **Private Repo (`su-private-data`)** 並將 `jsQR.min.js` 本地化至 `vendor/` 杜絕外部 CDN 供應鏈風險，同時具備 Promise Mutex 同步鎖、TOCTOU 覆寫防護、跨月新 ID 防 Tombstone 毒化與 Excel 公式注入過濾；`jpn-lyricbook` 亦將歌詞資料存於獨立 **Private Repo** 並採嚴格 CSP (`script-src 'self'`)。
 3. **外部連結與防 XSS 規範**：

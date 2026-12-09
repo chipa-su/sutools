@@ -101,8 +101,8 @@
           <label for="vault-key-name">金鑰用途 / 識別名稱 (Key ID)</label>
           <select id="vault-key-name">
             <option value="gemini_api_key" selected>gemini_api_key — Google Gemini AI 辨識工具共用金鑰</option>
-            <option value="github_ledger_token">github_ledger_token — 個人日常記帳私有 Repo 專用 Token (su-private-data 讀寫)</option>
-            <option value="github_sync_token">github_sync_token — GitHub 跨裝置雲端同步專用 Token (sutools / lyrics-data 讀寫)</option>
+            <option value="github_sync_token">github_sync_token — GitHub 跨裝置雲端同步共用 Token (sutools / lyrics-data / su-private-data)</option>
+            <option value="github_ledger_token">github_ledger_token —（選配獨立）個人日常記帳專用 Token (僅 su-private-data)</option>
           </select>
         </div>
         <div class="vault-field">
@@ -131,7 +131,7 @@
     </div>
   </div>
 
-  <script src="./assets/js/vault.js?v=1.6.0"></script>
-  <script src="./assets/js/portal.js?v=1.6.0"></script>
+  <script src="./assets/js/vault.js?v=1.6.1"></script>
+  <script src="./assets/js/portal.js?v=1.6.1"></script>
 </body>
 </html>

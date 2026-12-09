@@ -17,6 +17,7 @@
   const DB_VERSION = 1;
   const VAULT_GEMINI_KEY = 'gemini_api_key';
   const VAULT_LEDGER_TOKEN = 'github_ledger_token';
+  const VAULT_SYNC_TOKEN = 'github_sync_token';
   const MODEL_STORAGE_KEY = 'su_personal_ledger_gemini_model';
 
   const RECEIPT_MAX_EDGE = 1600;
@@ -427,8 +428,17 @@
     return window.SuVault ? window.SuVault.getKey(VAULT_GEMINI_KEY) : null;
   }
 
+  function getLedgerTokenSource() {
+    if (!window.SuVault) return '';
+    if (window.SuVault.getKey(VAULT_LEDGER_TOKEN)) return VAULT_LEDGER_TOKEN;
+    if (window.SuVault.getKey(VAULT_SYNC_TOKEN)) return VAULT_SYNC_TOKEN;
+    return '';
+  }
+
   function getLedgerToken() {
-    return window.SuVault ? window.SuVault.getKey(VAULT_LEDGER_TOKEN) : null;
+    if (!window.SuVault) return null;
+    // 優先讀取獨立的 github_ledger_token；若未設定則自動沿用既有的 github_sync_token
+    return window.SuVault.getKey(VAULT_LEDGER_TOKEN) || window.SuVault.getKey(VAULT_SYNC_TOKEN) || null;
   }
 
   function hasValidRepoConfig() {
@@ -467,7 +477,7 @@
 
   async function ghRequest(path, options = {}) {
     const token = getLedgerToken();
-    if (!token) throw new Error('尚未設定 github_ledger_token');
+    if (!token) throw new Error('尚未設定 GitHub 同步 Token（github_sync_token 或 github_ledger_token）');
     const url = 'https://api.github.com' + path;
     const headers = {
       'Accept': 'application/vnd.github+json',
@@ -965,7 +975,7 @@
   async function syncAllNow({ quiet = false } = {}) {
     if (!getLedgerToken()) {
       updateSyncHeaderStatus('warn', '未設定 Token');
-      if (!quiet) showToast('請先回「蘇的工具箱」首頁金鑰保險箱設定 github_ledger_token', true);
+      if (!quiet) showToast('請先回「蘇的工具箱」首頁金鑰保險箱設定 github_sync_token（或專用 github_ledger_token）', true);
       return;
     }
     if (!hasValidRepoConfig()) {
@@ -1737,10 +1747,15 @@
     const vaultBox = document.getElementById('vault-connection-status');
     if (vaultBox) {
       const hasGemini = Boolean(getGeminiKey());
-      const hasToken = Boolean(getLedgerToken());
+      const tokenSource = getLedgerTokenSource();
+      const tokenHtml = tokenSource === VAULT_LEDGER_TOKEN
+        ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定（專屬 github_ledger_token）</span>'
+        : (tokenSource === VAULT_SYNC_TOKEN
+          ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定（自動沿用 github_sync_token）</span>'
+          : '<span style="color:var(--color-expense);font-weight:700;">❌ 尚未設定</span>');
       vaultBox.innerHTML = `
         <div><strong>🔑 首頁 BYOK 金鑰保險箱連動狀態：</strong></div>
-        <div>• <code>github_ledger_token</code>（私有 Repo 同步）：${hasToken ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定</span>' : '<span style="color:var(--color-expense);font-weight:700;">❌ 尚未設定</span>'}</div>
+        <div>• GitHub 同步 Token（私有 Repo 讀寫）：${tokenHtml}</div>
         <div>• <code>gemini_api_key</code>（發票與開獎 AI 解析）：${hasGemini ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定</span>' : '<span style="color:var(--color-warn);font-weight:700;">⚠️ 尚未設定（仍可手動與 QR 掃描）</span>'}</div>
       `;
     }
@@ -2110,7 +2125,7 @@
       img.src = dataUrl;
       img.style.display = 'inline-block';
     } else {
-      loading.textContent = '找不到此筆憑證照片（請確認已設定 github_ledger_token 並同步）';
+      loading.textContent = '找不到此筆憑證照片（請確認已設定 github_sync_token / github_ledger_token 並同步）';
       loading.style.display = 'block';
     }
   }

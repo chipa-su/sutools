@@ -249,7 +249,7 @@
           helpLink.textContent = '點此前往 GitHub 建立專用 Token ↗';
         }
         if (hintBox) {
-          hintBox.textContent = '【最小權限原則】建立 Fine-grained PAT：Repository access 選 Only select repositories → 僅勾選個人記帳私有倉儲（預設 su-private-data），Permissions 僅開 Contents: Read and write。';
+          hintBox.textContent = '【選配獨立 Token】若想把記帳權限獨立分開，建立 Fine-grained PAT 僅勾選 su-private-data（Contents: Read and write）；若留空不設，個人日常記帳會自動沿用下方的 github_sync_token！';
         }
       } else if (nameInput.value === 'github_sync_token') {
         valInput.placeholder = '貼上 GitHub Fine-grained PAT (github_pat_...)...';
@@ -259,7 +259,7 @@
           helpLink.textContent = '點此前往 GitHub 建立專用 Token ↗';
         }
         if (hintBox) {
-          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → 勾選 sutools（旅費同步）與 lyrics-data（私人歌詞庫），Permissions 僅開 Contents: Read and write。';
+          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → 勾選 sutools（旅費）、lyrics-data（歌詞庫）與 su-private-data（個人記帳），Permissions 僅開 Contents: Read and write。';
         }
       } else {
         valInput.placeholder = '貼上您的 Gemini API Key (AIza...)...';

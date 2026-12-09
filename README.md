@@ -143,7 +143,7 @@ tools/
 
 - **2026-12-09 (v1.6.0)**：
   - **全新建置「個人日常記帳 (`personal-ledger`)」BYOK PWA 工具**（詳見 [`doc/dev/plan_personal_ledger_mvp.md`](doc/dev/plan_personal_ledger_mvp.md)）：
-    1. 首頁金鑰保險箱擴充支援 **`github_ledger_token`**（最小權限原則，僅授權 `su-private-data` 單一私有 Repo 之 `Contents: Read and write`），並於首頁註冊第 7 張緊湊卡片（分類：`生活理財`，圖示：`savings`，全站防快取升版至 `?v=1.6.0`）。
+    1. 首頁金鑰保險箱支援**自動沿用既有 `github_sync_token`**（只需於原 Fine-grained PAT 多勾選 `su-private-data`；另保留選配獨立 `github_ledger_token` 覆寫），並於首頁註冊第 7 張緊湊卡片（分類：`生活理財`，圖示：`savings`，全站防快取升版至 `?v=1.6.1`）。
     2. 實作手機優先 PWA 記帳介面（深藍專業儀表板風＋手機底部導覽列），支援**內／外帳一鍵切換與獨立統計**、**可編修分類標籤**（預設 10 類：`公-餐飲`、`公-禮品`、`福-課程`、`文具`、`印刷`、`軟硬體`、`書籍`、`加油`、`雜貨`、`其他`，支援新增／改名／排序／刪除並跨裝置同步 `ledger/config.json`）。
     3. 實作**雙引擎發票一拍入帳**（本地化 `vendor/jsQR.min.js` 直讀台灣發票 QR Code ＋ Gemini AI 辨識店家與分類）與**憑證壓縮同步**（長邊 `1600px`、JPEG `0.8`，獨立存於 `ledger/YYYY/receipts/YYYY-MM/<id>.jpg`），並內建 **私有 Repo 空間 ≥ 500 MB 自動提醒開新 Repo** 監控條。
     4. 實作**財政部統一發票對獎專區**：支援「手動輸入 ＋ 貼文字／傳截圖由 Gemini AI 自動填號 ＋ 財政部當期開獎頁直連（`ETW183W2_<民國年><單數月>/`）」三合一填號，隨附單數月 25 日自動抓號 GitHub Actions 範本 (`fetch-invoice-lottery.yml`)，並依執行業務實務讓含統編發票完整參與對獎與獎金計算。
