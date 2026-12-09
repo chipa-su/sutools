@@ -14,7 +14,7 @@
   function isSafeUrl(url) {
     if (typeof url !== 'string') return false;
     const trimmed = url.trim();
-    if (/^(\.\/|\.\.\/|\/[^/])/.test(trimmed)) return true;
+    if (/^(\.\/|\.\.\/|\/[^/\\])/.test(trimmed)) return true;
     try {
       const parsed = new URL(trimmed);
       return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -241,7 +241,17 @@
 
     function updateVaultFieldHints() {
       if (!nameInput || !valInput) return;
-      if (nameInput.value === 'github_sync_token') {
+      if (nameInput.value === 'github_ledger_token') {
+        valInput.placeholder = '貼上個人記帳專用 GitHub Fine-grained PAT (github_pat_...)...';
+        if (helpLink) {
+          helpLink.href = 'https://github.com/settings/personal-access-tokens/new';
+          helpLink.rel = 'noopener noreferrer';
+          helpLink.textContent = '點此前往 GitHub 建立專用 Token ↗';
+        }
+        if (hintBox) {
+          hintBox.textContent = '【最小權限原則】建立 Fine-grained PAT：Repository access 選 Only select repositories → 僅勾選個人記帳私有倉儲（預設 su-private-data），Permissions 僅開 Contents: Read and write。';
+        }
+      } else if (nameInput.value === 'github_sync_token') {
         valInput.placeholder = '貼上 GitHub Fine-grained PAT (github_pat_...)...';
         if (helpLink) {
           helpLink.href = 'https://github.com/settings/personal-access-tokens/new';
@@ -259,7 +269,7 @@
           helpLink.textContent = '點此前往 Google AI Studio 免費取用 ↗';
         }
         if (hintBox) {
-          hintBox.textContent = '用於日文歌詞對讀簿、旅費收據、發票辨識與影印機讀數 AI 辨識。';
+          hintBox.textContent = '用於個人日常記帳（發票與對獎辨識）、日文歌詞對讀簿、旅費收據、發票報帳與影印機讀數 AI 辨識。';
         }
       }
     }

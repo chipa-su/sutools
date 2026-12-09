@@ -1,6 +1,6 @@
 # 第 02 章：入口介面與視覺設計規格
 
-> **章節狀態**：✅ 已全數實作完成（v1.5.0 緊湊兩截式卡片、雙金鑰保險箱、3 主題語言學習中心與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
+> **章節狀態**：✅ 已全數實作完成（v1.6.0 緊湊兩截式卡片、三金鑰保險箱、個人日常記帳 PWA、3 主題語言學習中心與防快取版，詳見 [index.html](../../index.html)、[learning-language/index.html](../../learning-language/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
 
 ---
 
@@ -34,6 +34,7 @@
    - 核心圖示對應：
      - 行程規劃板 (`trip-planner`)：`map`
      - 旅費記帳 (`trip-expense`)：`account_balance_wallet`
+     - 個人日常記帳 (`personal-ledger`)：`savings`
      - 語言學習中心 (`learning-language`)：`translate`
        - 日文歌詞對讀簿 (`jpn-lyricbook`)：`lyrics`
        - 冬季旅遊日文手冊：`flight_takeoff`
@@ -50,7 +51,7 @@
    - **主入口 (`data/tools.json`)**：除 **「語言學習中心 (`learning-language`)」** 設為 `"openInNewTab": false`（於原頁面進入第二層次主題頁）外，其餘所有工具卡片皆設為 `"openInNewTab": true`（點擊開啟新分頁並帶入 `target="_blank" rel="noopener noreferrer"`）。
    - **語言學習中心第二頁 (`learning-language/topics.json`)**：所有語言手冊小卡片版面格式與開啟方式完全比照辦理，皆設為 `"openInNewTab": true`（點擊開啟新分頁）。
 4. **靜態資源防快取機制 (Cache-Busting `?v=x.y.z`)**：
-   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html`、`learning-language/index.html` 與 `jpn-lyricbook/index.html` 引入樣式、腳本及設定檔時統一附加版本查詢參數（目前為 `?v=1.5.0`）。
+   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html`、`learning-language/index.html`、`jpn-lyricbook/index.html` 與 `personal-ledger/index.html` 引入樣式、腳本及設定檔時統一附加版本查詢參數（首頁目前為 `?v=1.6.0`）。
 
 ---
 
@@ -89,6 +90,20 @@
       "url": "./trip-expense/",
       "openInNewTab": true,
       "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率", "雲端同步"]
+    },
+    {
+      "id": "personal-ledger",
+      "title": "個人日常記帳",
+      "subtitle": "PERSONAL LEDGER",
+      "version": "BYOK PWA",
+      "category": "生活理財",
+      "icon": "savings",
+      "accentColor": "#1D4ED8",
+      "accentSoft": "#E8F0FE",
+      "description": "手機優先的日常與執行業務記帳 PWA，支援內／外帳切換、自訂分類、發票 QR Code ＋ Gemini AI 一拍入帳、財政部對獎、私有 Repo 同步（含 500MB 容量提醒）與帶憑證縮圖 Excel 匯出。",
+      "url": "./personal-ledger/",
+      "openInNewTab": true,
+      "tags": ["記帳", "生活理財", "內外帳", "發票對獎", "QR Code", "Gemini", "AI", "Excel", "PWA", "私有同步"]
     },
     {
       "id": "learning-language",

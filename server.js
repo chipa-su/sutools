@@ -26,12 +26,14 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
+  '.yml': 'text/yaml; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.woff': 'font/woff',
@@ -140,8 +142,10 @@ const server = http.createServer((req, res) => {
 
     if (stats.isDirectory()) {
       if (!decodedPathname.endsWith('/')) {
+        // 正規化開頭多餘斜線，避免 protocol-relative redirect (//evil.com)
+        const safeLocation = '/' + canonicalRel + '/';
         setSecurityHeaders(res);
-        res.writeHead(301, { 'Location': decodedPathname + '/' });
+        res.writeHead(301, { 'Location': safeLocation });
         return res.end();
       }
       safeTarget = path.join(safeTarget, 'index.html');

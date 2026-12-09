@@ -32,6 +32,20 @@
       "tags": ["旅遊", "記帳", "日本收據", "Gemini", "AI", "Excel", "PWA", "匯率", "雲端同步"]
     },
     {
+      "id": "personal-ledger",
+      "title": "個人日常記帳",
+      "subtitle": "PERSONAL LEDGER",
+      "version": "BYOK PWA",
+      "category": "生活理財",
+      "icon": "savings",
+      "accentColor": "#1D4ED8",
+      "accentSoft": "#E8F0FE",
+      "description": "手機優先的日常與執行業務記帳 PWA，支援內／外帳切換、自訂分類、發票 QR Code ＋ Gemini AI 一拍入帳、財政部對獎、私有 Repo 同步（含 500MB 容量提醒）與帶憑證縮圖 Excel 匯出。",
+      "url": "./personal-ledger/",
+      "openInNewTab": true,
+      "tags": ["記帳", "生活理財", "內外帳", "發票對獎", "QR Code", "Gemini", "AI", "Excel", "PWA", "私有同步"]
+    },
+    {
       "id": "learning-language",
       "title": "語言學習中心",
       "subtitle": "LANGUAGE HUB",

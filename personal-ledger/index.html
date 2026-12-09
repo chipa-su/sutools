@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#1B2B47" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>個人日常記帳 — 蘇的工具箱</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,450,0,0" />
+  <link rel="stylesheet" href="./app.css?v=1.0.0" />
+  <!-- 本地化 jsQR 用於離線直接解析台灣電子發票 QR Code（免外部 CDN 風險） -->
+  <script src="./vendor/jsQR.min.js" defer></script>
+</head>
+<body>
+
+  <!-- ── 頂部深藍專業儀表板 Header ──────────────────────── -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-left">
+        <a href="../index.html" class="back-home-btn" title="返回蘇的工具箱首頁" aria-label="返回首頁">
+          <span class="material-symbols-outlined">arrow_back</span>
+        </a>
+        <div class="brand-icon" aria-hidden="true">
+          <span class="material-symbols-outlined">savings</span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-eyebrow">SU's TOOLBOX · PRIVATE LEDGER PWA</span>
+          <h1 class="brand-title">
+            <span>個人日常記帳</span>
+            <span class="brand-sub">TWD</span>
+          </h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="sync-now-btn" class="hdr-btn" title="立即與 GitHub 私有 Repo 同步當月帳目、設定與開獎號碼">
+          <span class="material-symbols-outlined sync-icon">cloud_sync</span>
+          <span id="sync-status-label">尚未設定同步</span>
+        </button>
+        <button type="button" id="quick-export-btn" class="hdr-btn" title="匯出目前月份 Excel（可含憑證照片）">
+          <span class="material-symbols-outlined">download</span>
+          <span>匯出 Excel</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── 私有 Repo 超過 500 MB 容量警示橫幅 ──────────────── -->
+  <div id="repo-quota-banner" class="quota-alert-banner hidden" role="alert">
+    <div class="quota-alert-left">
+      <span class="material-symbols-outlined">warning</span>
+      <span id="repo-quota-text">私有資料倉儲空間已超過 500 MB，建議開立新的年度 Private Repo 並至設定頁切換！</span>
+    </div>
+    <button type="button" id="quota-goto-settings-btn" class="btn btn-sm btn-secondary">前往設定切換 Repo</button>
+  </div>
+
+  <!-- ── 桌面導覽分頁 ────────────────────────────────────── -->
+  <nav class="desktop-tabs" aria-label="主功能分頁">
+    <button type="button" class="nav-tab-btn active" data-tab="entry">
+      <span class="material-symbols-outlined">edit_note</span>
+      <span>快速記帳</span>
+    </button>
+    <button type="button" class="nav-tab-btn" data-tab="records">
+      <span class="material-symbols-outlined">bar_chart</span>
+      <span>明細與報表</span>
+    </button>
+    <button type="button" class="nav-tab-btn" data-tab="lottery">
+      <span class="material-symbols-outlined">confirmation_number</span>
+      <span>財政部對獎</span>
+    </button>
+    <button type="button" class="nav-tab-btn" data-tab="settings">
+      <span class="material-symbols-outlined">tune</span>
+      <span>分類與同步設定</span>
+    </button>
+  </nav>
+
+  <!-- ── 主內容區 ────────────────────────────────────────── -->
+  <main class="app-main">
+
+    <!-- ==================== 分頁 1：快速記帳 ==================== -->
+    <section id="tab-entry" class="tab-panel active">
+      <div class="entry-grid">
+
+        <!-- 左欄：帳目輸入表單 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <span class="material-symbols-outlined">add_circle</span>
+              <span id="form-mode-title">新增帳目</span>
+            </h2>
+            <span id="entry-month-hint" style="font-family:var(--font-mono);font-size:12px;color:var(--ink-secondary);">TWD</span>
+          </div>
+          <div class="panel-body">
+            <div id="editing-banner" class="editing-banner hidden">
+              <span id="editing-banner-text">正在編輯既有帳目</span>
+              <button type="button" id="cancel-edit-btn" class="btn btn-sm btn-secondary">取消編輯</button>
+            </div>
+
+            <form id="ledger-form" novalidate>
+              <!-- 支出/收入 ＋ 內帳/外帳 雙膠囊切換 -->
+              <div class="toggle-row">
+                <div>
+                  <div class="form-label" style="margin-bottom:5px;">收支類型</div>
+                  <div class="seg-control" id="type-seg">
+                    <button type="button" class="seg-btn active" data-type="expense">
+                      <span class="material-symbols-outlined">remove_circle_outline</span>支出
+                    </button>
+                    <button type="button" class="seg-btn" data-type="income">
+                      <span class="material-symbols-outlined">add_circle_outline</span>收入
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <div class="form-label" style="margin-bottom:5px;">帳務歸屬（內／外帳）</div>
+                  <div class="seg-control" id="book-seg">
+                    <button type="button" class="seg-btn active" data-book="internal">內帳</button>
+                    <button type="button" class="seg-btn" data-book="external">外帳</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group span-2">
+                  <label class="form-label" for="input-amount">金額 (NT$ 台幣)</label>
+                  <input type="number" id="input-amount" class="form-input amount-input" inputmode="decimal" min="0" step="1" placeholder="0" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-date">日期</label>
+                  <input type="date" id="input-date" class="form-input mono" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="input-time">時間</label>
+                  <input type="time" id="input-time" class="form-input mono" />
+                </div>
+
+                <div class="form-group span-2">
+                  <div class="form-label">
+                    <span>分類標籤</span>
+                    <button type="button" id="goto-cat-manage-btn" class="btn btn-sm btn-secondary" style="padding:2px 8px;font-size:11.5px;">編修分類</button>
+                  </div>
+                  <div id="entry-category-chips" class="chip-group"></div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-account">付款／入帳帳戶</label>
+                  <select id="input-account" class="form-select"></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="input-vendor">店家／對象</label>
+                  <input type="text" id="input-vendor" class="form-input" placeholder="例如：7-11、誠品書店" maxlength="80" />
+                </div>
+
+                <div class="form-group span-2">
+                  <label class="form-label" for="input-item">品項摘要</label>
+                  <input type="text" id="input-item" class="form-input" placeholder="例如：會議便當、A4 影印紙、進修課程費" maxlength="120" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-invoice-no">發票號碼（10碼或8碼）</label>
+                  <input type="text" id="input-invoice-no" class="form-input mono" placeholder="例：AB12345678" maxlength="12" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="input-buyer-id">買方統編（選填）</label>
+                  <input type="text" id="input-buyer-id" class="form-input mono" placeholder="8碼統編（執行業務可對獎）" maxlength="8" inputmode="numeric" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-seller-id">賣方統編（選填）</label>
+                  <input type="text" id="input-seller-id" class="form-input mono" placeholder="8碼賣方統編" maxlength="8" inputmode="numeric" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="input-note">備註</label>
+                  <input type="text" id="input-note" class="form-input" placeholder="補充說明、專案代號..." maxlength="200" />
+                </div>
+              </div>
+
+              <div class="form-submit-row">
+                <button type="submit" id="save-entry-btn" class="btn btn-primary btn-lg">
+                  <span class="material-symbols-outlined">save</span>
+                  <span id="save-entry-label">儲存這筆帳目</span>
+                </button>
+                <button type="button" id="reset-entry-btn" class="btn btn-secondary btn-lg">清空</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- 右欄：雙引擎發票／收據拍照辨識 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <span class="material-symbols-outlined">document_scanner</span>
+              <span>發票／收據一拍入帳</span>
+            </h2>
+            <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-secondary);">1600px · Q0.8</span>
+          </div>
+          <div class="panel-body">
+            <div id="scan-dropzone" class="scan-dropzone">
+              <span class="material-symbols-outlined" style="font-size:34px;color:var(--accent-primary);">receipt_long</span>
+              <div style="font-size:13.5px;font-weight:600;margin-top:6px;">拍照或上傳台灣電子發票／紙本收據</div>
+              <div style="font-size:12px;color:var(--ink-secondary);margin-top:4px;line-height:1.5;">
+                1. 自動壓縮至長邊 1600px（品質 0.8，細字清晰）並隨帳目同步至私有 Repo。<br />
+                2. 本地 <code>jsQR</code> 立即直讀台灣發票 QR Code（發票號、日期、金額、統編）。<br />
+                3. 搭配 Gemini AI 自動補齊店家、品項摘要與最合適的自訂分類。
+              </div>
+
+              <input type="file" id="receipt-cam-input" accept="image/*" capture="environment" hidden />
+              <input type="file" id="receipt-file-input" accept="image/*" hidden />
+
+              <div class="scan-actions">
+                <button type="button" id="btn-take-photo" class="btn btn-primary">
+                  <span class="material-symbols-outlined">photo_camera</span>拍照掃描
+                </button>
+                <button type="button" id="btn-pick-photo" class="btn btn-secondary">
+                  <span class="material-symbols-outlined">photo_library</span>相簿選圖
+                </button>
+              </div>
+
+              <div id="receipt-preview-wrap" class="receipt-preview-wrap hidden">
+                <img id="receipt-preview-img" class="receipt-preview-img" alt="已附加之收據預覽圖" />
+                <div class="receipt-meta-bar">
+                  <span id="receipt-size-info" style="font-family:var(--font-mono);"></span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" id="btn-run-ai-receipt" class="btn btn-sm btn-teal">
+                      <span class="material-symbols-outlined">auto_awesome</span>Gemini AI 辨識帶入
+                    </button>
+                    <button type="button" id="btn-clear-receipt" class="btn btn-sm btn-danger">移除照片</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="ai-receipt-status" class="ai-status-box hidden"></div>
+            </div>
+
+            <div style="margin-top:12px;font-size:12px;color:var(--ink-secondary);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span>AI 辨識引擎：</span>
+              <select id="entry-gemini-model" class="form-select" style="width:auto;padding:5px 10px;font-size:12px;font-family:var(--font-mono);">
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (推薦主力)</option>
+                <option value="gemini-4-neon">gemini-4-neon (進階高精準)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash (穩定經典)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (極速輕量)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：明細與報表 ==================== -->
+    <section id="tab-records" class="tab-panel">
+      <div class="month-toolbar">
+        <div class="month-nav">
+          <button type="button" id="prev-month-btn" class="icon-btn" aria-label="上個月">
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+          <span id="current-month-label" class="month-nav-label">2026-12</span>
+          <button type="button" id="next-month-btn" class="icon-btn" aria-label="下個月">
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </div>
+
+        <div class="book-filter-pills" id="book-filter-pills" role="group" aria-label="內外帳篩選">
+          <button type="button" class="filter-pill active" data-book-filter="all">全部帳務</button>
+          <button type="button" class="filter-pill" data-book-filter="internal">僅內帳</button>
+          <button type="button" class="filter-pill" data-book-filter="external">僅外帳</button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink-secondary);cursor:pointer;">
+            <input type="checkbox" id="export-include-photos" checked />
+            匯出 Excel 嵌入憑證照片
+          </label>
+          <button type="button" id="export-excel-btn" class="btn btn-teal btn-sm">
+            <span class="material-symbols-outlined">table_view</span>匯出本月 .xlsx
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI 摘要卡片 -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="material-symbols-outlined" style="color:var(--color-expense);">trending_down</span>本月支出</div>
+          <div id="kpi-expense" class="kpi-value is-expense">$0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="material-symbols-outlined" style="color:var(--color-income);">trending_up</span>本月收入</div>
+          <div id="kpi-income" class="kpi-value is-income">$0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="material-symbols-outlined" style="color:var(--accent-primary);">account_balance</span>本月淨結餘</div>
+          <div id="kpi-net" class="kpi-value">$0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="material-symbols-outlined" style="color:var(--accent-teal);">receipt</span>明細筆數</div>
+          <div id="kpi-count" class="kpi-value">0</div>
+        </div>
+      </div>
+
+      <!-- 分類占比長條圖 -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span class="material-symbols-outlined">pie_chart</span>
+            <span>支出分類占比（點擊分類可快速篩選）</span>
+          </h2>
+          <button type="button" id="clear-cat-filter-btn" class="btn btn-sm btn-secondary hidden">清除分類篩選</button>
+        </div>
+        <div class="panel-body">
+          <div id="category-bars" class="cat-bars-list"></div>
+        </div>
+      </div>
+
+      <!-- 明細搜尋與清單 -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span class="material-symbols-outlined">list_alt</span>
+            <span>帳目明細清單</span>
+          </h2>
+          <span id="filtered-count-label" style="font-size:12px;color:var(--ink-secondary);font-family:var(--font-mono);"></span>
+        </div>
+        <div class="panel-body">
+          <div class="filter-bar">
+            <input type="search" id="search-ledger-input" class="form-input" placeholder="搜尋品項、店家、發票號碼、統編、備註..." />
+            <select id="filter-category-select" class="form-select">
+              <option value="">全部分類</option>
+            </select>
+            <select id="filter-account-select" class="form-select">
+              <option value="">全部帳戶</option>
+            </select>
+          </div>
+          <div id="ledger-list" class="ledger-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：財政部對獎 ==================== -->
+    <section id="tab-lottery" class="tab-panel">
+      <div class="lottery-grid">
+
+        <!-- 左欄：期別與開獎號碼三合一輸入 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <span class="material-symbols-outlined">confirmation_number</span>
+              <span>財政部開獎號碼設定</span>
+            </h2>
+            <a id="mof-official-link" href="https://www.etax.nat.gov.tw/etw-main/ETW183W2_11509/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">
+              <span>前往財政部開獎頁 ↗</span>
+            </a>
+          </div>
+          <div class="panel-body">
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="lottery-period-select">選擇雙月開獎期別（單數月 25 日開獎）</label>
+              <select id="lottery-period-select" class="form-select mono"></select>
+            </div>
+
+            <!-- 三合一輸入 A：貼新聞文字 / 傳截圖由 Gemini AI 解析 -->
+            <div style="background:var(--bg-subtle);border:1px solid var(--line-default);border-radius:10px;padding:12px;margin-bottom:14px;">
+              <div class="form-label" style="margin-bottom:6px;">
+                <span>✨ AI 快速填號（貼上開獎新聞文字，或上傳開獎畫面截圖）</span>
+              </div>
+              <textarea id="lottery-ai-text" class="form-textarea" rows="3" placeholder="直接從財政部網站或新聞複製開獎文字貼在這裡，或點擊下方上傳開獎截圖..."></textarea>
+              <input type="file" id="lottery-screenshot-input" accept="image/*" hidden />
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                <button type="button" id="btn-ai-parse-lottery-text" class="btn btn-sm btn-teal">
+                  <span class="material-symbols-outlined">auto_awesome</span>AI 解析文字填號
+                </button>
+                <button type="button" id="btn-ai-parse-lottery-img" class="btn btn-sm btn-secondary">
+                  <span class="material-symbols-outlined">image_search</span>上傳截圖由 AI 解析
+                </button>
+              </div>
+              <div id="lottery-ai-status" class="ai-status-box hidden"></div>
+            </div>
+
+            <!-- 三合一輸入 B：手動編輯與儲存 -->
+            <form id="lottery-form" novalidate>
+              <div class="lottery-inputs">
+                <div class="form-group">
+                  <label class="form-label" for="lot-special">特別獎（1,000 萬 · 8碼）</label>
+                  <input type="text" id="lot-special" class="form-input lottery-num-input" maxlength="8" inputmode="numeric" placeholder="8位數字" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="lot-grand">特獎（200 萬 · 8碼）</label>
+                  <input type="text" id="lot-grand" class="form-input lottery-num-input" maxlength="8" inputmode="numeric" placeholder="8位數字" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="lot-first-1">頭獎 1（20 萬 · 8碼）</label>
+                  <input type="text" id="lot-first-1" class="form-input lottery-num-input" maxlength="8" inputmode="numeric" placeholder="8位數字" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="lot-first-2">頭獎 2（20 萬 · 8碼）</label>
+                  <input type="text" id="lot-first-2" class="form-input lottery-num-input" maxlength="8" inputmode="numeric" placeholder="8位數字" />
+                </div>
+                <div class="form-group span-2">
+                  <label class="form-label" for="lot-first-3">頭獎 3（20 萬 · 8碼）</label>
+                  <input type="text" id="lot-first-3" class="form-input lottery-num-input" maxlength="8" inputmode="numeric" placeholder="8位數字" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button type="submit" class="btn btn-primary" style="flex:1;">
+                  <span class="material-symbols-outlined">check_circle</span>儲存號碼並立即對獎
+                </button>
+              </div>
+            </form>
+
+            <!-- 選配：GitHub Actions 自動抓號範本 -->
+            <details style="margin-top:14px;font-size:12.5px;color:var(--ink-secondary);">
+              <summary style="cursor:pointer;font-weight:700;color:var(--ink-primary);">🤖 進階自動化：單數月 25 日自動抓取財政部號碼（GitHub Actions 範本）</summary>
+              <p style="margin:8px 0 6px;line-height:1.5;">
+                由於瀏覽器跨網域限制（CORS）無法直接抓財政部網頁，若將專案隨附的 <code>fetch-invoice-lottery.yml</code> 放入您的 <code>su-private-data/.github/workflows/</code>，GitHub 會在每逢單數月 25 日開獎後自動寫入 <code>ledger/lottery.json</code>！
+              </p>
+              <button type="button" id="btn-copy-action-yml" class="btn btn-sm btn-secondary">
+                <span class="material-symbols-outlined">content_copy</span>複製 GitHub Actions YAML 範本
+              </button>
+            </details>
+          </div>
+        </div>
+
+        <!-- 右欄：本期發票自動對獎結果 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <span class="material-symbols-outlined">emoji_events</span>
+              <span id="lottery-result-title">本期對獎結果</span>
+            </h2>
+            <button type="button" id="btn-refresh-lottery-check" class="btn btn-sm btn-secondary">
+              <span class="material-symbols-outlined">refresh</span>重新比對
+            </button>
+          </div>
+          <div class="panel-body">
+            <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;padding:10px 12px;border-radius:8px;font-size:12.5px;margin-bottom:12px;line-height:1.5;">
+              💡 <strong>執行業務領獎規則：</strong>所有含發票號碼之紀錄（包含已打統編之執行業務發票）皆<strong>完整納入對獎與獎金計算</strong>；含買方統編之發票僅加上參考標記。
+            </div>
+
+            <div class="lottery-summary-box">
+              <div class="lottery-stat">
+                <span style="font-size:12px;color:var(--ink-secondary);">本期發票張數</span>
+                <strong id="lot-stat-total">0</strong>
+              </div>
+              <div class="lottery-stat">
+                <span style="font-size:12px;color:var(--ink-secondary);">中獎張數</span>
+                <strong id="lot-stat-wins" style="color:var(--color-win);">0</strong>
+              </div>
+              <div class="lottery-stat">
+                <span style="font-size:12px;color:var(--ink-secondary);">預估獎金</span>
+                <strong id="lot-stat-prize" style="color:var(--color-income);">$0</strong>
+              </div>
+            </div>
+
+            <div id="lottery-results-list" class="ledger-list"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 4：分類與同步設定 ==================== -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+
+        <!-- 左欄：分類標籤與帳戶編修 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <span class="material-symbols-outlined">label</span>
+              <span>分類標籤編修（同步至雲端）</span>
+            </h2>
+            <div class="book-filter-pills" id="cat-type-switch">
+              <button type="button" class="filter-pill active" data-cat-type="expense">支出分類</button>
+              <button type="button" class="filter-pill" data-cat-type="income">收入分類</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="new-category-input" class="form-input" placeholder="輸入新分類名稱，例如：差旅費" maxlength="30" />
+              <button type="button" id="add-category-btn" class="btn btn-primary">新增</button>
+            </div>
+            <div id="cat-manage-list" class="cat-manage-list"></div>
+
+            <hr style="border:none;border-top:1px solid var(--line-default);margin:18px 0;" />
+
+            <div class="form-label" style="margin-bottom:8px;">付款／入帳帳戶管理</div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="new-account-input" class="form-input" placeholder="新增帳戶，例如：玉山信用卡、Line Pay" maxlength="30" />
+              <button type="button" id="add-account-btn" class="btn btn-secondary">新增帳戶</button>
+            </div>
+            <div id="account-manage-list" class="chip-group" style="margin-top:10px;"></div>
+          </div>
+        </div>
+
+        <!-- 右欄：私有 Repo 雲端同步、500MB 監控與本機備份 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <span class="material-symbols-outlined">cloud_done</span>
+              <span>私有 Repo 同步與容量監控</span>
+            </h2>
+            <a href="../index.html" class="btn btn-sm btn-secondary">前往首頁金鑰保險箱 ↗</a>
+          </div>
+          <div class="panel-body">
+            <div id="vault-connection-status" style="background:var(--bg-subtle);border:1px solid var(--line-default);border-radius:8px;padding:12px;font-size:13px;line-height:1.6;margin-bottom:14px;"></div>
+
+            <form id="sync-settings-form" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="cfg-owner">GitHub Owner（帳號）</label>
+                  <input type="text" id="cfg-owner" class="form-input mono" placeholder="chipa-su" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfg-repo">Private Repo 名稱</label>
+                  <input type="text" id="cfg-repo" class="form-input mono" placeholder="su-private-data" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfg-branch">Branch（分支）</label>
+                  <input type="text" id="cfg-branch" class="form-input mono" placeholder="main" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfg-default-book">記帳預設帳別</label>
+                  <select id="cfg-default-book" class="form-select">
+                    <option value="internal">預設：內帳</option>
+                    <option value="external">預設：外帳</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">儲存同步設定並連線測試</button>
+              </div>
+            </form>
+
+            <!-- 500 MB 容量監控儀表條 -->
+            <div class="quota-meter">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;">
+                <span>私有 Repo 目前使用空間（超過 500 MB 自動提醒開新 Repo）</span>
+                <span id="repo-size-label" style="font-family:var(--font-mono);">尚未偵測</span>
+              </div>
+              <div class="quota-bar-track">
+                <div id="repo-size-bar" class="quota-bar-fill" style="width:0%;"></div>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-secondary);">
+                憑證照片預設壓縮為長邊 <code>1600px</code>、JPEG 品質 <code>0.8</code>，獨立存放於 <code>ledger/YYYY/receipts/</code> 不影響月帳 JSON 載入速度。
+              </div>
+            </div>
+
+            <hr style="border:none;border-top:1px solid var(--line-default);margin:16px 0;" />
+
+            <div class="form-label" style="margin-bottom:8px;">本機資料完整備份／還原（JSON）</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-backup-json" class="btn btn-sm btn-secondary">
+                <span class="material-symbols-outlined">file_download</span>下載本機 JSON 備份
+              </button>
+              <button type="button" id="btn-restore-json" class="btn btn-sm btn-secondary">
+                <span class="material-symbols-outlined">file_upload</span>匯入 JSON 還原
+              </button>
+              <input type="file" id="restore-json-input" accept="application/json,.json" hidden />
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── 手機底部 App Bar ────────────────────────────────── -->
+  <nav class="mobile-bottom-nav" aria-label="手機版主導覽">
+    <button type="button" class="mobile-nav-btn active" data-tab="entry">
+      <span class="material-symbols-outlined">edit_note</span>
+      <span>記帳</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="records">
+      <span class="material-symbols-outlined">bar_chart</span>
+      <span>明細</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="lottery">
+      <span class="material-symbols-outlined">confirmation_number</span>
+      <span>對獎</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="settings">
+      <span class="material-symbols-outlined">tune</span>
+      <span>設定</span>
+    </button>
+  </nav>
+
+  <!-- ── 憑證照片高畫質檢視燈箱 ─────────────────────────── -->
+  <div id="photo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="photo-modal-title" style="font-weight:700;font-size:14px;">憑證照片檢視</span>
+        <button type="button" id="close-photo-modal-btn" class="icon-btn" style="color:#FFFFFF;" aria-label="關閉">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="modal-content">
+        <div id="photo-modal-loading" style="padding:24px;color:var(--ink-secondary);display:none;">正在從私有 Repo 下載憑證原圖...</div>
+        <img id="photo-modal-img" alt="憑證原圖" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 全域提示 Toast ──────────────────────────────────── -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="../assets/js/vault.js?v=1.6.0"></script>
+  <script src="./app.js?v=1.0.1"></script>
+</body>
+</html>

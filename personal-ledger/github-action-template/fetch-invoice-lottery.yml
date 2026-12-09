@@ -1,0 +1,146 @@
+# ==============================================================================
+# 財政部統一發票開獎號碼自動抓取排程 (GitHub Actions 範本)
+# ------------------------------------------------------------------------------
+# 使用方式：
+# 1. 將此檔案複製到您的私有資料 Repo：
+#    su-private-data/.github/workflows/fetch-invoice-lottery.yml
+# 2. 系統會在每逢單數月 25 日（台灣時間 15:30、20:30）與 26 日（09:30）自動執行，
+#    並將最新開獎號碼寫入 ledger/lottery.json，亦可於 GitHub Actions 頁面手動執行。
+# ==============================================================================
+name: Fetch Taiwan Invoice Lottery Numbers
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 單數月 25 日 15:30 / 20:30 與 26 日 09:30
+    - cron: '30 7,12 25 1,3,5,7,9,11 *'
+    - cron: '30 1 26 1,3,5,7,9,11 *'
+  workflow_dispatch:
+    inputs:
+      roc_period:
+        description: '指定民國期別（5碼，例：11509；留空則自動抓當次開獎期別）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-lottery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Private Repo
+        uses: actions/checkout@v4
+
+      - name: Fetch & Parse MOF Invoice Lottery Page
+        env:
+          INPUT_ROC_PERIOD: ${{ github.event.inputs.roc_period }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          function getDefaultTargetRocPeriod() {
+            // 單數月 25 日開獎的是「前一個雙月期」（例：11月25日開 09-10月）
+            const now = new Date(Date.now() + 8 * 3600 * 1000); // UTC+8
+            let y = now.getUTCFullYear();
+            let m = now.getUTCMonth() + 1; // 1..12
+            // 往前推兩個月並對齊單數月
+            m -= 2;
+            if (m <= 0) {
+              m += 12;
+              y -= 1;
+            }
+            const oddMonth = m % 2 === 0 ? m - 1 : m;
+            const rocYear = String(y - 1911).padStart(3, '0');
+            return `${rocYear}${String(oddMonth).padStart(2, '0')}`;
+          }
+
+          function rocPeriodToIsoKey(roc5) {
+            const rocY = parseInt(roc5.slice(0, 3), 10);
+            const m1 = parseInt(roc5.slice(3, 5), 10);
+            const m2 = m1 + 1;
+            return `${rocY + 1911}-${String(m1).padStart(2, '0')}-${String(m2).padStart(2, '0')}`;
+          }
+
+          async function main() {
+            const rocPeriod = (process.env.INPUT_ROC_PERIOD || '').trim() || getDefaultTargetRocPeriod();
+            if (!/^\d{3}(01|03|05|07|09|11)$/.test(rocPeriod)) {
+              throw new Error(`無效的民國單數月期別格式（須為 3碼民國年 + 01/03/05/07/09/11）：${rocPeriod}`);
+            }
+
+            const url = `https://www.etax.nat.gov.tw/etw-main/ETW183W2_${rocPeriod}/`;
+            console.log('Fetching:', url);
+            const res = await fetch(url, {
+              headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SuPersonalLedgerBot/1.0)' },
+              signal: AbortSignal.timeout(15000)
+            });
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status} — 該期可能尚未開獎或網頁暫時無法存取`);
+            }
+            const html = await res.text();
+            // 移除標籤保留純文字便於解析 8 碼獎號
+            const plain = html
+              .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+              .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ');
+
+            const specialMatch = plain.match(/特別獎[^\d]{0,30}(\d{8})/);
+            const grandMatch = plain.match(/特獎[^\d]{0,30}(\d{8})/);
+            const firstSection = plain.match(/頭獎([\s\S]{0,160})/);
+            const firstNums = firstSection ? (firstSection[1].match(/\d{8}/g) || []).slice(0, 3) : [];
+
+            if (!specialMatch || !grandMatch || firstNums.length < 3) {
+              throw new Error('尚未在頁面中解析出完整 5 組 8 碼開獎號碼（可能尚未公布）');
+            }
+
+            const filePath = path.join('ledger', 'lottery.json');
+            fs.mkdirSync(path.dirname(filePath), { recursive: true });
+            let store = { schemaVer: 1, updated: Date.now(), periods: {} };
+            if (fs.existsSync(filePath)) {
+              try {
+                const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+                if (parsed && typeof parsed === 'object') {
+                  store = {
+                    schemaVer: 1,
+                    updated: Date.now(),
+                    periods: parsed.periods && typeof parsed.periods === 'object' ? parsed.periods : {}
+                  };
+                }
+              } catch (_) {}
+            }
+
+            const isoKey = rocPeriodToIsoKey(rocPeriod);
+            store.updated = Date.now();
+            store.periods[isoKey] = {
+              period: isoKey,
+              rocPeriod,
+              special: specialMatch[1],
+              grand: grandMatch[1],
+              first: firstNums,
+              sourceUrl: url,
+              updatedAt: Date.now()
+            };
+
+            fs.writeFileSync(filePath, JSON.stringify(store, null, 2) + '\n', 'utf8');
+            console.log(`Updated ${filePath} for ${isoKey} (${rocPeriod})`);
+          }
+
+          main().catch(err => {
+            console.error(err.message);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Commit Updated Lottery Numbers
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ledger/lottery.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(ledger): update Taiwan invoice lottery numbers"
+            git pull --rebase --autostash
+            git push
+          fi
