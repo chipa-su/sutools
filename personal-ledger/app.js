@@ -1,27 +1,34 @@
 /**
- * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js)
+ * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.7.0)
  * -------------------------------------------------------------------------
- * 架構特色：
- * 1. 純靜態 PWA ＋ 本機 IndexedDB 離線快取 ＋ GitHub Private Repo 按月同步。
- * 2. 憑證照片預設壓縮為長邊 1600px / JPEG 0.8，獨立存於 ledger/YYYY/receipts/YYYY-MM/<id>.jpg。
- * 3. 私有 Repo 空間監控：超過 500 MB (512,000 KB) 自動跳出提醒建議開立新 Repo。
- * 4. 支援內／外帳切換、自訂編修分類、台灣發票 QR Code ＋ Gemini AI 雙引擎辨識、
- *    財政部統一發票三合一對獎（執行業務統編正常領獎）與 ExcelJS 內嵌憑證縮圖匯出。
+ * 設計與架構特色（對齊 DESIGN.md 4.3 手機優先 PWA 清爽儀表板規範）：
+ * 1. 清爽單欄儀表板（720px）＋ 全圓角膠囊標籤 ＋ 底部懸浮圓角拍收據按鈕（FAB）。
+ * 2. 多張批次拍攝（最多 5 張連拍／相簿複選）→ 本地 jsQR 直讀 ＋ Gemini AI 自動拆卡
+ *    → 局部更新核對卡片（不中斷輸入焦點）→ 一鍵批次入帳。
+ * 3. 手動新增、單筆編輯、財政部對獎、分類編修、雲端同步設定皆採 Bottom Sheet 抽屜。
+ * 4. 憑證原圖壓縮至長邊 1600px / JPEG 0.8 獨立存於 ledger/YYYY/receipts/YYYY-MM/<id>.jpg，
+ *    240px 列表縮圖僅存本機 IndexedDB（不塞進雲端月帳 JSON）；私有 Repo ≥ 500 MB 自動提醒。
+ * 5. 金鑰自動讀取首頁 SuVault（優先 github_ledger_token，未設自動沿用 github_sync_token），
+ *    並支援跨分頁 storage / focus / visibilitychange 即時聯動。
  */
 (function () {
   'use strict';
 
   /* ==================== 常數與預設資料 ==================== */
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.7.0';
   const DB_NAME = 'su_personal_ledger_db';
   const DB_VERSION = 1;
   const VAULT_GEMINI_KEY = 'gemini_api_key';
   const VAULT_LEDGER_TOKEN = 'github_ledger_token';
   const VAULT_SYNC_TOKEN = 'github_sync_token';
   const MODEL_STORAGE_KEY = 'su_personal_ledger_gemini_model';
+  const EXPORT_PHOTOS_KEY = 'su_personal_ledger_export_photos';
 
+  const MAX_BATCH_PHOTOS = 5;
   const RECEIPT_MAX_EDGE = 1600;
   const RECEIPT_QUALITY = 0.8;
+  const THUMB_MAX_EDGE = 240;
+  const THUMB_QUALITY = 0.72;
   const REPO_WARN_THRESHOLD_KB = 500 * 1024; // 500 MB
 
   const DEFAULT_EXPENSE_CATEGORIES = [
@@ -31,6 +38,31 @@
   const DEFAULT_INCOME_CATEGORIES = ['薪資', '請款/撥款', '其他收入'];
   const DEFAULT_ACCOUNTS = ['現金', '信用卡', '行動支付', '銀行轉帳', '零用金'];
 
+  // 全圓角分類膠囊柔和配色表（底色, 深字色）
+  const CAT_COLORS = {
+    '公-餐飲': ['#FFEDD5', '#9A3412'],
+    '公-禮品': ['#F5D0FE', '#86198F'],
+    '福-課程': ['#CCFBF1', '#115E59'],
+    '文具': ['#DBEAFE', '#1E40AF'],
+    '印刷': ['#EDE9FE', '#5B21B6'],
+    '軟硬體': ['#E0F2FE', '#075985'],
+    '書籍': ['#DCFCE7', '#166534'],
+    '加油': ['#FEF3C7', '#92400E'],
+    '雜貨': ['#FECDD3', '#9F1239'],
+    '其他': ['#E5E7EB', '#374151'],
+    '薪資': ['#DCFCE7', '#166534'],
+    '請款/撥款': ['#D1FAE5', '#065F46'],
+    '其他收入': ['#E0E7FF', '#3730A3']
+  };
+  const EXTRA_COLORS = [
+    ['#E0E7FF', '#3730A3'],
+    ['#FAE8FF', '#86198F'],
+    ['#ECFCCB', '#3F6212'],
+    ['#CFFAFE', '#155E75'],
+    ['#FEF3C7', '#92400E'],
+    ['#FFE4E6', '#9F1239']
+  ];
+
   const DEFAULT_SYNC_SETTINGS = {
     owner: 'chipa-su',
     repo: 'su-private-data',
@@ -39,6 +71,8 @@
   };
 
   /* ==================== 資安消毒與通用工具 ==================== */
+  const $ = sel => document.querySelector(sel);
+
   function esc(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -52,6 +86,12 @@
     return typeof src === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src)
       ? src
       : '';
+  }
+
+  function toSafeTimestamp(val, fallback = 0) {
+    if (val == null || val === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
   }
 
   function isValidGithubSegment(s) {
@@ -103,10 +143,7 @@
 
   function todayIso() {
     const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function nowTimeHm() {
@@ -197,6 +234,18 @@
     return new TextDecoder().decode(bytes);
   }
 
+  function catColor(cat) {
+    if (Object.prototype.hasOwnProperty.call(CAT_COLORS, cat)) return CAT_COLORS[cat];
+    const all = [...state.config.expenseCategories, ...state.config.incomeCategories];
+    const idx = Math.max(0, all.indexOf(cat));
+    return EXTRA_COLORS[idx % EXTRA_COLORS.length];
+  }
+
+  function catPillHtml(cat) {
+    const [bg, fg] = catColor(cat || '其他');
+    return `<span class="pill" style="background:${bg};color:${fg}">${esc(cat || '其他')}</span>`;
+  }
+
   /* ==================== 白名單資料消毒（防原型鏈污染） ==================== */
   function sanitizeRow(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -228,7 +277,7 @@
       receiptPath,
       note: String(raw.note || '').trim().slice(0, 200),
       source: typeof raw.source === 'string' ? raw.source.slice(0, 20) : 'manual',
-      updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : Date.now()
+      updatedAt: toSafeTimestamp(raw.updatedAt, Date.now())
     };
   }
 
@@ -236,7 +285,7 @@
     const out = {
       schemaVer: 1,
       month,
-      updated: Number.isFinite(Number(raw && raw.updated)) ? Number(raw.updated) : 0,
+      updated: toSafeTimestamp(raw && raw.updated, 0),
       deletedIds: [],
       rows: [],
       remoteSha: typeof (raw && raw.remoteSha) === 'string' ? raw.remoteSha : ''
@@ -273,7 +322,7 @@
     };
     return {
       schemaVer: 1,
-      updated: Number.isFinite(Number(raw && raw.updated)) ? Number(raw.updated) : 0,
+      updated: toSafeTimestamp(raw && raw.updated, 0),
       expenseCategories: cleanList(raw && raw.expenseCategories, DEFAULT_EXPENSE_CATEGORIES),
       incomeCategories: cleanList(raw && raw.incomeCategories, DEFAULT_INCOME_CATEGORIES),
       accounts: cleanList(raw && raw.accounts, DEFAULT_ACCOUNTS),
@@ -296,7 +345,7 @@
       special: clean8(raw.special),
       grand: clean8(raw.grand),
       first,
-      updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : Date.now()
+      updatedAt: toSafeTimestamp(raw.updatedAt, Date.now())
     };
   }
 
@@ -312,7 +361,7 @@
     }
     return {
       schemaVer: 1,
-      updated: Number.isFinite(Number(raw && raw.updated)) ? Number(raw.updated) : 0,
+      updated: toSafeTimestamp(raw && raw.updated, 0),
       periods,
       remoteSha: typeof (raw && raw.remoteSha) === 'string' ? raw.remoteSha : ''
     };
@@ -384,37 +433,58 @@
     });
   }
 
+  /* ==================== 安全 Storage 存取 ==================== */
+  function safeLocalGet(key, fallback = null) {
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? fallback : v;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function safeLocalSet(key, val) {
+    try {
+      localStorage.setItem(key, val);
+    } catch (_) {}
+  }
+
   /* ==================== 應用程式狀態 ==================== */
   const state = {
-    activeTab: 'entry',
     currentMonth: todayIso().slice(0, 7),
     bookFilter: 'all', // 'all' | 'internal' | 'external'
-    searchQuery: '',
     categoryFilter: '',
-    accountFilter: '',
-    manageCatType: 'expense', // 'expense' | 'income'
-    entryType: 'expense',
-    entryBook: 'internal',
-    entryCategory: DEFAULT_EXPENSE_CATEGORIES[0],
-    editingRowId: null,
-    editingOriginalMonth: null,
-    editingOriginalReceiptPath: '',
-    pendingReceiptDataUrl: '',
-    pendingReceiptPath: '',
-    pendingQrResult: null,
-    photoModalReqSeq: 0,
+    searchQuery: '',
+    exportIncludePhotos: safeLocalGet(EXPORT_PHOTOS_KEY, '1') !== '0',
+    syncState: 'idle', // 'idle' | 'syncing' | 'synced' | 'warn' | 'error'
+    syncMessage: '尚未同步',
+    repoSizeKb: null,
     syncSettings: { ...DEFAULT_SYNC_SETTINGS },
     config: sanitizeConfig(null),
     lottery: sanitizeLotteryStore(null),
-    monthCache: Object.create(null), // month -> monthDoc
+    monthCache: Object.create(null),
+    thumbMap: Object.create(null), // rowId -> 240px thumb dataUrl（僅本機顯示，不上傳月帳 JSON）
     selectedLotteryPeriod: periodFromDate(todayIso()),
-    repoSizeKb: null
+    manageCatType: 'expense',
+    // 批次拍照與拆卡核對狀態
+    tray: [], // [{ fullDataUrl, thumbDataUrl, width, height, approxKb, qrResult }]
+    reviewCards: [], // [{ id, photoIdx, subIdx, fullDataUrl, thumbDataUrl, approxKb, qrResult, status, err, data }]
+    // 手動新增 / 單筆編輯暫存狀態
+    manualEdit: null,
+    manualSessionSeq: 0,
+    categoryReturnTo: '',
+    isSubmitting: false,
+    // 目前開啟的抽屜類型（方便即時重刷）
+    activeSheetName: '',
+    activeSheetActions: [],
+    activeSheetOpts: {},
+    lightboxReqSeq: 0
   };
 
   /* ==================== Toast 提示 ==================== */
   let toastTimer = null;
   function showToast(msg, isErr = false) {
-    const el = document.getElementById('toast');
+    const el = $('#toast');
     if (!el) return;
     el.textContent = msg;
     el.classList.toggle('is-err', Boolean(isErr));
@@ -423,20 +493,22 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ==================== 金鑰與設定讀取 ==================== */
+  /* ==================== 金鑰保險箱連動（SuVault） ==================== */
   function getGeminiKey() {
-    return window.SuVault ? window.SuVault.getKey(VAULT_GEMINI_KEY) : null;
+    return (window.SuVault && typeof window.SuVault.getKey === 'function')
+      ? window.SuVault.getKey(VAULT_GEMINI_KEY)
+      : null;
   }
 
   function getLedgerTokenSource() {
-    if (!window.SuVault) return '';
+    if (!window.SuVault || typeof window.SuVault.getKey !== 'function') return '';
     if (window.SuVault.getKey(VAULT_LEDGER_TOKEN)) return VAULT_LEDGER_TOKEN;
     if (window.SuVault.getKey(VAULT_SYNC_TOKEN)) return VAULT_SYNC_TOKEN;
     return '';
   }
 
   function getLedgerToken() {
-    if (!window.SuVault) return null;
+    if (!window.SuVault || typeof window.SuVault.getKey !== 'function') return null;
     // 優先讀取獨立的 github_ledger_token；若未設定則自動沿用既有的 github_sync_token
     return window.SuVault.getKey(VAULT_LEDGER_TOKEN) || window.SuVault.getKey(VAULT_SYNC_TOKEN) || null;
   }
@@ -447,22 +519,54 @@
       && isValidBranch(state.syncSettings.branch);
   }
 
-  function updateSyncHeaderStatus(statusType, text) {
-    const btn = document.getElementById('sync-now-btn');
-    const lbl = document.getElementById('sync-status-label');
-    if (!btn || !lbl) return;
-    btn.classList.remove('is-syncing', 'sync-ok', 'sync-warn', 'sync-err');
-    if (statusType === 'syncing') btn.classList.add('is-syncing');
-    if (statusType === 'ok') btn.classList.add('sync-ok');
-    if (statusType === 'warn') btn.classList.add('sync-warn');
-    if (statusType === 'err') btn.classList.add('sync-err');
-    lbl.textContent = text;
+  function refreshVaultBadge() {
+    const badge = $('#vault-status-badge');
+    const icon = $('#vault-status-icon');
+    const text = $('#vault-status-text');
+    if (!badge || !icon || !text) return;
+
+    const hasGemini = Boolean(getGeminiKey());
+    const hasGitHub = Boolean(getLedgerToken());
+    if (hasGemini && hasGitHub) {
+      badge.style.background = 'rgba(47, 158, 68, 0.25)';
+      badge.style.borderColor = 'rgba(130, 232, 152, 0.58)';
+      icon.textContent = 'verified_user';
+      icon.style.color = '#8CE99A';
+      text.textContent = 'AI + 雲端已連動';
+    } else if (hasGemini) {
+      badge.style.background = 'rgba(11, 114, 133, 0.34)';
+      badge.style.borderColor = 'rgba(102, 217, 232, 0.55)';
+      icon.textContent = 'verified_user';
+      icon.style.color = '#66D9E8';
+      text.textContent = 'Gemini 已連動';
+    } else if (hasGitHub) {
+      badge.style.background = 'rgba(11, 114, 133, 0.34)';
+      badge.style.borderColor = 'rgba(102, 217, 232, 0.55)';
+      icon.textContent = 'cloud_done';
+      icon.style.color = '#66D9E8';
+      text.textContent = '雲端已連動（未設 AI）';
+    } else {
+      badge.style.background = 'rgba(232, 137, 12, 0.26)';
+      badge.style.borderColor = 'rgba(255, 212, 59, 0.6)';
+      icon.textContent = 'warning';
+      icon.style.color = '#FFD43B';
+      text.textContent = '未設定金鑰（點此前往）';
+    }
+  }
+
+  function setSyncStatus(syncState, syncMessage) {
+    state.syncState = syncState;
+    state.syncMessage = syncMessage;
+    const bar = $('#cloud-bar');
+    if (bar) {
+      bar.outerHTML = renderCloudBarHtml();
+    }
   }
 
   /* ==================== GitHub Private Repo 同步引擎 ==================== */
   const syncLocks = new Map();
 
-  // 真正的 Promise Mutex 排隊鎖：同路徑操作嚴格序列化，確保每個呼叫端都等待自身任務完成
+  // 真正的 Promise Mutex 排隊鎖：同路徑操作嚴格序列化，每個呼叫端皆等待自身任務完成
   function withSyncLock(lockKey, taskFn) {
     const prev = syncLocks.get(lockKey) || Promise.resolve();
     const next = prev.catch(() => {}).then(() => taskFn());
@@ -471,6 +575,8 @@
         syncLocks.delete(lockKey);
       }
     });
+    // 防止無後續排隊者時 tracked 分支觸發 UnhandledPromiseRejection
+    tracked.catch(() => {});
     syncLocks.set(lockKey, tracked);
     return next;
   }
@@ -497,11 +603,7 @@
     const res = await fetch(url, fetchOpts);
     let data = null;
     if (res.status !== 204) {
-      try {
-        data = await res.json();
-      } catch (_) {
-        data = null;
-      }
+      try { data = await res.json(); } catch (_) { data = null; }
     }
     return { ok: res.ok, status: res.status, data };
   }
@@ -510,10 +612,9 @@
     const { owner, repo, branch } = state.syncSettings;
     const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
     const res = await ghRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`);
-    if (res.status === 404) return { exists: false, sha: '', content: null, rawData: null };
+    if (res.status === 404) return { exists: false, sha: '', contentBase64: '', rawData: null };
     if (!res.ok) throw new Error(`GitHub 讀取失敗 (${res.status}): ${(res.data && res.data.message) || ''}`);
     let contentBase64 = res.data && res.data.content ? String(res.data.content).replace(/\s/g, '') : '';
-    // 若檔案大於 1 MB，改用 Git Blob API 取得完整 Base64
     if (!contentBase64 && res.data && res.data.sha) {
       const blobRes = await ghRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(res.data.sha)}`);
       if (blobRes.ok && blobRes.data && blobRes.data.content) {
@@ -531,11 +632,7 @@
   async function ghPutFile(repoPath, base64Content, message, sha) {
     const { owner, repo, branch } = state.syncSettings;
     const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
-    const body = {
-      message,
-      content: base64Content,
-      branch
-    };
+    const body = { message, content: base64Content, branch };
     if (sha) body.sha = sha;
     return ghRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`, {
       method: 'PUT',
@@ -561,7 +658,6 @@
   async function checkRepoQuota() {
     if (!getLedgerToken() || !hasValidRepoConfig()) {
       state.repoSizeKb = null;
-      renderRepoQuotaUI();
       return null;
     }
     const { owner, repo } = state.syncSettings;
@@ -569,54 +665,13 @@
       const res = await ghRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
       if (!res.ok || !res.data || typeof res.data.size !== 'number') {
         state.repoSizeKb = null;
-        renderRepoQuotaUI();
         return null;
       }
       state.repoSizeKb = res.data.size;
-      renderRepoQuotaUI();
       return state.repoSizeKb;
     } catch (_) {
       state.repoSizeKb = null;
-      renderRepoQuotaUI();
       return null;
-    }
-  }
-
-  function renderRepoQuotaUI() {
-    const banner = document.getElementById('repo-quota-banner');
-    const bannerText = document.getElementById('repo-quota-text');
-    const sizeLabel = document.getElementById('repo-size-label');
-    const sizeBar = document.getElementById('repo-size-bar');
-
-    if (state.repoSizeKb == null) {
-      if (sizeLabel) sizeLabel.textContent = '尚未偵測';
-      if (sizeBar) sizeBar.style.width = '0%';
-      if (banner) banner.classList.add('hidden');
-      return;
-    }
-
-    const mb = state.repoSizeKb / 1024;
-    const pct = Math.min(100, Math.round((state.repoSizeKb / REPO_WARN_THRESHOLD_KB) * 100));
-    if (sizeLabel) {
-      sizeLabel.textContent = `${mb.toFixed(1)} MB / 500 MB (${pct}%)`;
-    }
-    if (sizeBar) {
-      sizeBar.style.width = `${pct}%`;
-      sizeBar.classList.remove('is-warn', 'is-danger');
-      if (state.repoSizeKb >= REPO_WARN_THRESHOLD_KB) {
-        sizeBar.classList.add('is-danger');
-      } else if (pct >= 80) {
-        sizeBar.classList.add('is-warn');
-      }
-    }
-
-    if (banner && bannerText) {
-      if (state.repoSizeKb >= REPO_WARN_THRESHOLD_KB) {
-        bannerText.textContent = `提醒：私有 Repo「${state.syncSettings.repo}」目前已使用 ${mb.toFixed(1)} MB（超過 500 MB 建議線），建議開立新的年度 Private Repo 並至設定頁切換！`;
-        banner.classList.remove('hidden');
-      } else {
-        banner.classList.add('hidden');
-      }
     }
   }
 
@@ -635,11 +690,9 @@
     };
     ingest(remoteDoc.rows);
     ingest(localDoc.rows);
-    const mergedRows = Array.from(map.values()).sort((a, b) => {
-      const da = `${a.date} ${a.time}`;
-      const db = `${b.date} ${b.time}`;
-      return db.localeCompare(da);
-    });
+    const mergedRows = Array.from(map.values()).sort((a, b) =>
+      `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)
+    );
     return {
       schemaVer: 1,
       month,
@@ -659,22 +712,29 @@
     });
   }
 
+  // 雲端月帳只序列化白名單帳務欄位，確保不把任何圖片或 remoteSha 寫進 JSON
   function stripShaForCloud(doc) {
     return {
       schemaVer: 1,
       month: doc.month,
       updated: doc.updated,
       deletedIds: doc.deletedIds,
-      rows: doc.rows
+      rows: (doc.rows || []).map(r => sanitizeRow(r)).filter(Boolean)
     };
   }
 
   async function loadMonthLocal(month) {
     if (state.monthCache[month]) return state.monthCache[month];
-    const stored = await idbGet('months', month);
-    const doc = sanitizeMonthDoc(month, stored);
-    state.monthCache[month] = doc;
-    return doc;
+    try {
+      const stored = await idbGet('months', month);
+      const doc = sanitizeMonthDoc(month, stored);
+      state.monthCache[month] = doc;
+      return doc;
+    } catch (_) {
+      const fallback = sanitizeMonthDoc(month, null);
+      state.monthCache[month] = fallback;
+      return fallback;
+    }
   }
 
   async function saveMonthLocal(doc) {
@@ -695,7 +755,6 @@
         const startLocalUpdated = localDoc.updated || 0;
         const remoteFile = await ghGetFile(repoPath);
 
-        // 重新確認網路請求期間是否有新的本地異動（TOCTOU 防護）
         const afterGetLocal = await loadMonthLocal(month);
         if ((afterGetLocal.updated || 0) !== startLocalUpdated) continue;
 
@@ -722,15 +781,10 @@
         }
 
         let remoteParsed = null;
-        try {
-          remoteParsed = JSON.parse(base64ToUtf8(remoteFile.contentBase64));
-        } catch (_) {
-          remoteParsed = null;
-        }
+        try { remoteParsed = JSON.parse(base64ToUtf8(remoteFile.contentBase64)); } catch (_) {}
         const remoteDoc = sanitizeMonthDoc(month, { ...(remoteParsed || {}), remoteSha: remoteFile.sha });
         const merged = mergeMonthDocs(month, afterGetLocal, remoteDoc);
 
-        // 僅比較實質內容（rows + deletedIds），避免無異動時重複產生無效 Commit
         if (monthContentSignature(merged) === monthContentSignature(remoteDoc)) {
           const latestNow = await loadMonthLocal(month);
           if ((latestNow.updated || 0) !== startLocalUpdated) continue;
@@ -748,7 +802,6 @@
         const newSha = putRes.data && putRes.data.content ? putRes.data.content.sha : remoteFile.sha;
         const latestAfterPut = await loadMonthLocal(month);
         if ((latestAfterPut.updated || 0) !== startLocalUpdated) {
-          // PUT 期間本地有新異動，保留最新本地資料並以新 SHA 進入下一輪合併重試
           const reMerged = mergeMonthDocs(month, latestAfterPut, { ...merged, remoteSha: newSha });
           await saveMonthLocal(reMerged);
           continue;
@@ -757,6 +810,7 @@
         await saveMonthLocal(merged);
         return;
       }
+      throw new Error(`同步月帳 (${month}) 發生多次版本衝突，請稍後重試`);
     });
     return loadMonthLocal(month);
   }
@@ -781,7 +835,8 @@
           }, null, 2) + '\n';
           const putRes = await ghPutFile(repoPath, utf8ToBase64(payload), 'ledger: init config.json', '');
           if (putRes.status === 409) continue;
-          if (putRes.ok && putRes.data && putRes.data.content) {
+          if (!putRes.ok) throw new Error(`初始化設定檔失敗 (${putRes.status})`);
+          if (putRes.data && putRes.data.content) {
             state.config.remoteSha = putRes.data.content.sha;
             await idbPut('meta', { key: 'config', value: state.config });
           }
@@ -789,9 +844,7 @@
         }
 
         let remoteParsed = null;
-        try {
-          remoteParsed = JSON.parse(base64ToUtf8(remoteFile.contentBase64));
-        } catch (_) {}
+        try { remoteParsed = JSON.parse(base64ToUtf8(remoteFile.contentBase64)); } catch (_) {}
         const remoteCfg = sanitizeConfig({ ...(remoteParsed || {}), remoteSha: remoteFile.sha });
 
         if ((remoteCfg.updated || 0) >= (localCfg.updated || 0)) {
@@ -809,12 +862,14 @@
         }, null, 2) + '\n';
         const putRes = await ghPutFile(repoPath, utf8ToBase64(payload), 'ledger: update categories & accounts', remoteFile.sha);
         if (putRes.status === 409) continue;
-        if (putRes.ok && putRes.data && putRes.data.content) {
+        if (!putRes.ok) throw new Error(`同步分類設定失敗 (${putRes.status})`);
+        if (putRes.data && putRes.data.content) {
           state.config.remoteSha = putRes.data.content.sha;
           await idbPut('meta', { key: 'config', value: state.config });
         }
         return;
       }
+      throw new Error('同步分類設定發生多次版本衝突，請稍後重試');
     });
   }
 
@@ -837,7 +892,8 @@
           }, null, 2) + '\n';
           const putRes = await ghPutFile(repoPath, utf8ToBase64(payload), 'ledger: init lottery.json', '');
           if (putRes.status === 409) continue;
-          if (putRes.ok && putRes.data && putRes.data.content) {
+          if (!putRes.ok) throw new Error(`初始化對獎檔失敗 (${putRes.status})`);
+          if (putRes.data && putRes.data.content) {
             state.lottery.remoteSha = putRes.data.content.sha;
             await idbPut('meta', { key: 'lottery', value: state.lottery });
           }
@@ -845,12 +901,9 @@
         }
 
         let remoteParsed = null;
-        try {
-          remoteParsed = JSON.parse(base64ToUtf8(remoteFile.contentBase64));
-        } catch (_) {}
+        try { remoteParsed = JSON.parse(base64ToUtf8(remoteFile.contentBase64)); } catch (_) {}
         const remoteStore = sanitizeLotteryStore({ ...(remoteParsed || {}), remoteSha: remoteFile.sha });
 
-        // 依各期 updatedAt 雙向合併
         const mergedPeriods = Object.create(null);
         const allKeys = new Set([...Object.keys(remoteStore.periods), ...Object.keys(localStore.periods)]);
         let needsPush = false;
@@ -891,17 +944,39 @@
         }, null, 2) + '\n';
         const putRes = await ghPutFile(repoPath, utf8ToBase64(payload), 'ledger: update lottery numbers', remoteFile.sha);
         if (putRes.status === 409) continue;
-        if (putRes.ok && putRes.data && putRes.data.content) {
+        if (!putRes.ok) throw new Error(`同步對獎號碼失敗 (${putRes.status})`);
+        if (putRes.data && putRes.data.content) {
           state.lottery.remoteSha = putRes.data.content.sha;
           await idbPut('meta', { key: 'lottery', value: state.lottery });
         }
         return;
       }
+      throw new Error('同步對獎號碼發生多次版本衝突，請稍後重試');
     });
   }
 
-  /* ---- 憑證縮圖獨立上傳與跨裝置按需下載 ---- */
-  async function uploadReceiptToRepo(id, receiptPath, dataUrl) {
+  /* ---- 憑證原圖上傳、縮圖快取與跨裝置下載 ---- */
+  function createThumbFromDataUrl(dataUrl) {
+    return new Promise(resolve => {
+      if (!safeDataUrl(dataUrl)) { resolve(''); return; }
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, THUMB_MAX_EDGE / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * s));
+        c.height = Math.max(1, Math.round(img.height * s));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', THUMB_QUALITY));
+      };
+      img.onerror = () => resolve('');
+      img.src = dataUrl;
+    });
+  }
+
+  async function uploadReceiptToRepo(id, receiptPath, dataUrl, thumbDataUrl) {
     if (!getLedgerToken() || !hasValidRepoConfig()) return false;
     if (!isValidReceiptPath(receiptPath) || !safeDataUrl(dataUrl)) return false;
 
@@ -923,6 +998,7 @@
             id,
             receiptPath,
             dataUrl,
+            thumb: safeDataUrl(thumbDataUrl) || state.thumbMap[id] || '',
             uploaded: true,
             updatedAt: Date.now()
           });
@@ -939,7 +1015,7 @@
     for (const rec of allReceipts) {
       if (rec && !rec.uploaded && isValidReceiptPath(rec.receiptPath) && safeDataUrl(rec.dataUrl)) {
         try {
-          await uploadReceiptToRepo(rec.id, rec.receiptPath, rec.dataUrl);
+          await uploadReceiptToRepo(rec.id, rec.receiptPath, rec.dataUrl, rec.thumb || '');
         } catch (_) {}
       }
     }
@@ -949,6 +1025,10 @@
     if (!row || !row.id) return '';
     const localRec = await idbGet('receipts', row.id);
     if (localRec && safeDataUrl(localRec.dataUrl)) {
+      if (!state.thumbMap[row.id]) {
+        const thumb = safeDataUrl(localRec.thumb) || await createThumbFromDataUrl(localRec.dataUrl);
+        if (thumb) state.thumbMap[row.id] = thumb;
+      }
       return localRec.dataUrl;
     }
     if (isValidReceiptPath(row.receiptPath) && getLedgerToken() && hasValidRepoConfig()) {
@@ -957,10 +1037,13 @@
         if (remote.exists && remote.contentBase64) {
           const dataUrl = 'data:image/jpeg;base64,' + remote.contentBase64;
           if (safeDataUrl(dataUrl)) {
+            const thumb = await createThumbFromDataUrl(dataUrl);
+            if (thumb) state.thumbMap[row.id] = thumb;
             await idbPut('receipts', {
               id: row.id,
               receiptPath: row.receiptPath,
               dataUrl,
+              thumb,
               uploaded: true,
               updatedAt: Date.now()
             });
@@ -974,17 +1057,17 @@
 
   async function syncAllNow({ quiet = false } = {}) {
     if (!getLedgerToken()) {
-      updateSyncHeaderStatus('warn', '未設定 Token');
-      if (!quiet) showToast('請先回「蘇的工具箱」首頁金鑰保險箱設定 github_sync_token（或專用 github_ledger_token）', true);
+      setSyncStatus('idle', '本機模式（尚未設定 Token）');
+      if (!quiet) showToast('請先點頂部金鑰膠囊回首頁設定 github_sync_token（或 github_ledger_token）', true);
       return;
     }
     if (!hasValidRepoConfig()) {
-      updateSyncHeaderStatus('err', 'Repo 格式錯誤');
-      if (!quiet) showToast('請至設定頁確認 GitHub Owner / Repo / Branch 格式正確', true);
+      setSyncStatus('error', 'Repo 設定格式有誤');
+      if (!quiet) showToast('請至同步設定確認 GitHub Owner / Repo / Branch 格式正確', true);
       return;
     }
 
-    updateSyncHeaderStatus('syncing', '同步中...');
+    setSyncStatus('syncing', '正在同步私有 Repo...');
     try {
       await syncConfig();
       await syncLotteryStore();
@@ -995,18 +1078,20 @@
       await syncPendingReceipts();
       await checkRepoQuota();
 
-      renderAllViews();
-      const timeStr = nowTimeHm();
-      updateSyncHeaderStatus('ok', `已同步 ${timeStr}`);
+      const overLimit = state.repoSizeKb != null && state.repoSizeKb >= REPO_WARN_THRESHOLD_KB;
+      setSyncStatus(overLimit ? 'warn' : 'synced', `已同步 ${nowTimeHm()}`);
+      await safeRenderMain();
+      if (state.activeSheetName === 'lottery' && !isEditingLotteryInputs()) await openLotterySheet();
+      if (state.activeSheetName === 'settings') refreshSettingsSheetDynamicParts();
       if (!quiet) showToast('雲端帳目、分類與開獎號碼已同步完成！');
     } catch (err) {
       console.error('Sync failed:', err);
-      updateSyncHeaderStatus('err', '同步失敗');
+      setSyncStatus('error', '同步失敗');
       if (!quiet) showToast(`同步失敗：${err.message || '請檢查 Token 權限與 Repo 名稱'}`, true);
     }
   }
 
-  /* ==================== 圖片壓縮 (1600px / Q0.8) ＋ 台灣發票 QR 直讀 ==================== */
+  /* ==================== 圖片壓縮 (1600px/Q0.8 + 240px 縮圖) ＋ 台灣發票 QR 直讀 ==================== */
   function parseTaiwanQR(text) {
     if (typeof text === 'string' && text.length >= 53 && /^[A-Z]{2}\d{8}\d{7}/.test(text)) {
       const invoiceNo = text.substring(0, 10);
@@ -1030,14 +1115,14 @@
     return null;
   }
 
-  function compressAndScanImage(file, maxEdge = RECEIPT_MAX_EDGE, quality = RECEIPT_QUALITY, scanQr = true) {
+  function prepReceiptImage(file, { maxEdge = RECEIPT_MAX_EDGE, quality = RECEIPT_QUALITY, scanQr = true } = {}) {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const img = new Image();
-        img.onload = () => {
-          let w = img.width;
-          let h = img.height;
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
           if (w > maxEdge || h > maxEdge) {
             if (w >= h) {
               h = Math.round((h * maxEdge) / w);
@@ -1066,15 +1151,32 @@
             } catch (_) {}
           }
 
-          const dataUrl = canvas.toDataURL('image/jpeg', quality);
-          const approxKb = Math.round((dataUrl.length * 3) / 4 / 1024);
-          resolve({ dataUrl, width: w, height: h, approxKb, qrResult });
-        };
-        img.onerror = () => reject(new Error('圖片讀取失敗'));
-        img.src = ev.target.result;
+          const fullDataUrl = canvas.toDataURL('image/jpeg', quality);
+          const approxKb = Math.round((fullDataUrl.length * 3) / 4 / 1024);
+
+          // 產出 240px 列表縮圖
+          const ts = Math.min(1, THUMB_MAX_EDGE / Math.max(w, h));
+          const tc = document.createElement('canvas');
+          tc.width = Math.max(1, Math.round(w * ts));
+          tc.height = Math.max(1, Math.round(h * ts));
+          const tctx = tc.getContext('2d');
+          tctx.fillStyle = '#FFFFFF';
+          tctx.fillRect(0, 0, tc.width, tc.height);
+          tctx.drawImage(canvas, 0, 0, tc.width, tc.height);
+          const thumbDataUrl = tc.toDataURL('image/jpeg', THUMB_QUALITY);
+
+          URL.revokeObjectURL(objUrl);
+          resolve({ fullDataUrl, thumbDataUrl, width: w, height: h, approxKb, qrResult });
+        } catch (err) {
+          URL.revokeObjectURL(objUrl);
+          reject(err);
+        }
       };
-      reader.onerror = () => reject(new Error('檔案讀取失敗'));
-      reader.readAsDataURL(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('圖片讀取失敗'));
+      };
+      img.src = objUrl;
     });
   }
 
@@ -1082,9 +1184,9 @@
   async function callGeminiJson(parts) {
     const apiKey = getGeminiKey();
     if (!apiKey) {
-      throw new Error('請先回「蘇的工具箱」首頁右上角【金鑰保險箱 (BYOK)】設定 gemini_api_key！');
+      throw new Error('請先至首頁右上角【金鑰保險箱 (BYOK)】設定 gemini_api_key！');
     }
-    const modelSel = document.getElementById('entry-gemini-model');
+    const modelSel = $('#model-select');
     const model = (modelSel ? modelSel.value : 'gemini-4-hydrogen').trim() || 'gemini-4-hydrogen';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
@@ -1098,107 +1200,102 @@
         contents: [{ parts }],
         generationConfig: {
           temperature: 0.1,
+          maxOutputTokens: 4096,
           responseMimeType: 'application/json'
         }
       })
     });
 
-    const data = await res.json();
+    const rawText = await res.text();
+    let data = null;
+    try { data = JSON.parse(rawText); } catch (_) {}
     if (!res.ok) {
-      const msg = data && data.error && data.error.message ? data.error.message : `HTTP ${res.status}`;
+      const msg = (data && data.error && data.error.message) ? data.error.message : (rawText.slice(0, 140) || `HTTP ${res.status}`);
       throw new Error(`Gemini API 錯誤：${msg}`);
     }
-    const text = data && data.candidates && data.candidates[0] && data.candidates[0].content
-      && data.candidates[0].content.parts && data.candidates[0].content.parts[0]
-      ? data.candidates[0].content.parts[0].text
+    const text = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts)
+      ? data.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('')
       : '';
     if (!text) throw new Error('Gemini 未回傳有效內容');
 
     const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
-    return JSON.parse(cleaned);
+    const a = cleaned.indexOf('{');
+    const b = cleaned.lastIndexOf('}');
+    if (a < 0 || b < a) throw new Error('Gemini 回傳內容不是有效 JSON');
+    return JSON.parse(cleaned.slice(a, b + 1));
   }
 
-  async function runGeminiReceiptRecognition() {
-    const statusBox = document.getElementById('ai-receipt-status');
-    if (!safeDataUrl(state.pendingReceiptDataUrl)) {
-      showToast('請先拍照或選擇一張收據照片', true);
-      return;
-    }
-
-    const cats = state.config.expenseCategories.join('、');
-    const qrHint = state.pendingQrResult
-      ? `\n本地台灣發票 QR Code 已精準讀出以下欄位，請優先沿用不可修改：發票號碼=${state.pendingQrResult.invoiceNo}、日期=${state.pendingQrResult.date}、金額=${state.pendingQrResult.amount}、買方統編=${state.pendingQrResult.buyerId || '無'}、賣方統編=${state.pendingQrResult.sellerId || '無'}。`
+  function buildReceiptBatchPrompt(qrResult) {
+    const expCats = state.config.expenseCategories.join('、');
+    const accounts = state.config.accounts.join('、');
+    const qrHint = qrResult
+      ? `\n本地台灣電子發票 QR Code 已精準讀出其中一張發票：發票號碼=${qrResult.invoiceNo}、日期=${qrResult.date}、金額=${qrResult.amount}、買方統編=${qrResult.buyerId || '無'}、賣方統編=${qrResult.sellerId || '無'}。請優先沿用此精準數值。`
       : '';
-
-    const prompt = `你是一位台灣個人與執行業務帳務助理，請辨識這張收據或台灣電子發票照片，並嚴格輸出單一 JSON 物件：
+    return `你是一位台灣個人與執行業務帳務助理。請辨識照片中的收據或台灣電子發票（若單張照片中同時拍到多張獨立收據／發票，請全部拆成多筆放進 receipts 陣列），並嚴格只輸出單一 JSON 物件：
 {
-  "date": "YYYY-MM-DD",
-  "time": "HH:MM",
-  "vendor": "店家名稱（繁體中文）",
-  "item": "簡短品項摘要（25字內，繁體中文）",
-  "amount": 總金額整數,
-  "category": "從以下分類擇一：${cats}",
-  "bookType": "external 或 internal（若屬於公務、開會、送禮、事務所文具印刷或有買方統編可建議 external，一般個人消費建議 internal）",
-  "invoiceNo": "10碼發票號碼如 AB12345678，無則空字串",
-  "buyerId": "8碼買方統編，無則空字串",
-  "sellerId": "8碼賣方統編，無則空字串",
-  "note": "簡短補充備註（無則空字串）"
+  "receipts": [
+    {
+      "date": "YYYY-MM-DD",
+      "time": "HH:MM",
+      "vendor": "店家名稱（繁體中文）",
+      "item": "簡短品項摘要（25字內，繁體中文）",
+      "amount": 總金額整數,
+      "category": "必須嚴格從以下分類擇一：${expCats}",
+      "bookType": "external 或 internal（若屬於公務、開會、送禮、事務所文具印刷或有買方統編建議 external，一般個人消費建議 internal）",
+      "account": "從以下帳戶擇一或依收據付款方式推斷：${accounts}",
+      "invoiceNo": "10碼發票號碼如 AB12345678，無則空字串",
+      "buyerId": "8碼買方統編，無則空字串",
+      "sellerId": "8碼賣方統編，無則空字串",
+      "note": "簡短補充備註（無則空字串）",
+      "confidence": 0.9
+    }
+  ]
 }
 規則：
-1. 若看到民國年（如 115/12/09），請正確轉成西元年（2026-12-09）。
-2. category 必須嚴格從提供的分類清單中挑選最相近的一項。${qrHint}`;
+1. 若看到民國年（如 115/12/09），請務必轉成西元年（2026-12-09）。
+2. category 必須嚴格從提供的分類清單中挑選最相近的一項。
+3. 若照片中沒有可辨識的收據，回傳 {"error": "照片中找不到收據或發票"}。${qrHint}`;
+  }
 
-    if (statusBox) {
-      statusBox.classList.remove('hidden', 'is-warn');
-      statusBox.textContent = '✨ 正在透過 Gemini AI 辨識收據店家、品項與分類...';
-    }
+  function normalizeAiReceiptItem(raw, qrResult, isSingleItem) {
+    const qr = isSingleItem ? qrResult : null;
+    const rawDate = (qr && qr.date) ? qr.date : (raw && raw.date ? String(raw.date).trim() : '');
+    const date = isValidCalendarDate(rawDate) ? rawDate : todayIso();
+    const time = (raw && typeof raw.time === 'string' && /^\d{1,2}:\d{2}$/.test(raw.time.trim()))
+      ? raw.time.trim().padStart(5, '0')
+      : nowTimeHm();
+    const amountRaw = (qr && qr.amount > 0) ? qr.amount : Number(String((raw && raw.amount) || '').replace(/[^\d.]/g, ''));
+    const amount = Number.isFinite(amountRaw) && amountRaw > 0 ? Math.round(amountRaw) : '';
+    const rawCat = raw && raw.category ? String(raw.category).trim() : '';
+    const category = state.config.expenseCategories.includes(rawCat)
+      ? rawCat
+      : (state.config.expenseCategories.includes('其他') ? '其他' : (state.config.expenseCategories[0] || '其他'));
+    const rawAcc = raw && raw.account ? String(raw.account).trim() : '';
+    const account = state.config.accounts.includes(rawAcc) ? rawAcc : (state.config.accounts[0] || '現金');
+    const invoiceNo = (qr && qr.invoiceNo) ? qr.invoiceNo : normalizeInvoiceNo((raw && raw.invoiceNo) || '');
+    const buyerId = (qr && qr.buyerId) ? qr.buyerId : normalizeUbn((raw && raw.buyerId) || '');
+    const sellerId = (qr && qr.sellerId) ? qr.sellerId : normalizeUbn((raw && raw.sellerId) || '');
+    const bookType = (raw && (raw.bookType === 'external' || raw.bookType === 'internal'))
+      ? raw.bookType
+      : ((category.startsWith('公-') || buyerId) ? 'external' : state.syncSettings.defaultBook);
 
-    try {
-      const base64Body = state.pendingReceiptDataUrl.split(',')[1];
-      const parsed = await callGeminiJson([
-        { text: prompt },
-        { inline_data: { mime_type: 'image/jpeg', data: base64Body } }
-      ]);
-
-      const qr = state.pendingQrResult;
-      const finalAmount = (qr && qr.amount > 0) ? qr.amount : (Number(parsed.amount) || 0);
-      const finalDate = (qr && qr.date) ? qr.date : (parsed.date || todayIso());
-      const finalInv = (qr && qr.invoiceNo) ? qr.invoiceNo : normalizeInvoiceNo(parsed.invoiceNo || '');
-      const finalBuyer = (qr && qr.buyerId) ? qr.buyerId : normalizeUbn(parsed.buyerId || '');
-      const finalSeller = (qr && qr.sellerId) ? qr.sellerId : normalizeUbn(parsed.sellerId || '');
-
-      if (finalAmount > 0) document.getElementById('input-amount').value = Math.round(finalAmount);
-      if (isValidCalendarDate(finalDate)) document.getElementById('input-date').value = finalDate;
-      if (parsed.time && /^\d{2}:\d{2}$/.test(parsed.time)) document.getElementById('input-time').value = parsed.time;
-      if (parsed.vendor) document.getElementById('input-vendor').value = String(parsed.vendor).slice(0, 80);
-      if (parsed.item) document.getElementById('input-item').value = String(parsed.item).slice(0, 120);
-      if (finalInv) document.getElementById('input-invoice-no').value = finalInv;
-      if (finalBuyer) document.getElementById('input-buyer-id').value = finalBuyer;
-      if (finalSeller) document.getElementById('input-seller-id').value = finalSeller;
-      if (parsed.note) document.getElementById('input-note').value = String(parsed.note).slice(0, 200);
-
-      if (parsed.category && state.config.expenseCategories.includes(parsed.category)) {
-        state.entryType = 'expense';
-        state.entryCategory = parsed.category;
-        renderEntryTypeAndBook();
-        renderEntryCategoryChips();
-      }
-      if (parsed.bookType === 'external' || parsed.bookType === 'internal') {
-        state.entryBook = parsed.bookType;
-        renderEntryTypeAndBook();
-      }
-
-      if (statusBox) {
-        statusBox.textContent = `✅ AI 辨識完成！已自動帶入表單，請確認無誤後點擊「儲存這筆帳目」。`;
-      }
-      showToast('Gemini AI 發票辨識完成！');
-    } catch (err) {
-      if (statusBox) {
-        statusBox.classList.add('is-warn');
-        statusBox.textContent = `⚠️ ${err.message}`;
-      }
-      showToast(err.message, true);
-    }
+    return {
+      type: 'expense',
+      bookType,
+      date,
+      time,
+      category,
+      account,
+      vendor: String((raw && raw.vendor) || '').trim().slice(0, 80),
+      item: String((raw && (raw.item || raw.vendor)) || '').trim().slice(0, 120),
+      amount,
+      invoiceNo,
+      buyerId,
+      sellerId,
+      note: String((raw && raw.note) || '').trim().slice(0, 200),
+      confidence: raw && typeof raw.confidence === 'number' ? raw.confidence : null,
+      usedQr: Boolean(qr)
+    };
   }
 
   /* ==================== 財政部統一發票對獎引擎 ==================== */
@@ -1212,10 +1309,7 @@
       const even = odd + 1;
       list.push(`${y}-${String(odd).padStart(2, '0')}-${String(even).padStart(2, '0')}`);
       odd -= 2;
-      if (odd <= 0) {
-        odd += 12;
-        y -= 1;
-      }
+      if (odd <= 0) { odd += 12; y -= 1; }
     }
     return list;
   }
@@ -1251,7 +1345,7 @@
   }
 
   async function parseLotteryWithGemini(textInput, imageDataUrl) {
-    const statusBox = document.getElementById('lottery-ai-status');
+    const statusEl = $('#lottery-ai-status');
     const prompt = `請從以下台灣財政部統一發票開獎資訊中，擷取特別獎（1000萬，8位數字）、特獎（200萬，8位數字）與頭獎（20萬，3組8位數字），嚴格回傳 JSON：
 {
   "special": "8位數字",
@@ -1265,9 +1359,10 @@
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: imageDataUrl.split(',')[1] } });
     }
 
-    if (statusBox) {
-      statusBox.classList.remove('hidden', 'is-warn');
-      statusBox.textContent = '✨ 正在透過 Gemini AI 解析開獎號碼...';
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.className = 'notice-box';
+      statusEl.textContent = '✨ 正在透過 Gemini AI 解析開獎號碼...';
     }
 
     try {
@@ -1275,20 +1370,21 @@
       const clean8 = v => String(v || '').replace(/\D/g, '').slice(0, 8);
       const firstArr = Array.isArray(parsed.first) ? parsed.first.map(clean8) : [];
 
-      document.getElementById('lot-special').value = clean8(parsed.special);
-      document.getElementById('lot-grand').value = clean8(parsed.grand);
-      document.getElementById('lot-first-1').value = firstArr[0] || '';
-      document.getElementById('lot-first-2').value = firstArr[1] || '';
-      document.getElementById('lot-first-3').value = firstArr[2] || '';
+      if ($('#lot-special')) $('#lot-special').value = clean8(parsed.special);
+      if ($('#lot-grand')) $('#lot-grand').value = clean8(parsed.grand);
+      if ($('#lot-first-1')) $('#lot-first-1').value = firstArr[0] || '';
+      if ($('#lot-first-2')) $('#lot-first-2').value = firstArr[1] || '';
+      if ($('#lot-first-3')) $('#lot-first-3').value = firstArr[2] || '';
 
-      if (statusBox) {
-        statusBox.textContent = '✅ 已解析出開獎號碼並填入下方欄位！請核對後點擊「儲存號碼並立即對獎」。';
+      if (statusEl) {
+        statusEl.textContent = '✅ 已解析開獎號碼並填入下方欄位！核對後請點「儲存號碼並立即對獎」。';
       }
-      showToast('AI 已填入開獎號碼，請核對後儲存！');
+      showToast('AI 已填入開獎號碼！');
     } catch (err) {
-      if (statusBox) {
-        statusBox.classList.add('is-warn');
-        statusBox.textContent = `⚠️ ${err.message}`;
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.className = 'notice-box warn';
+        statusEl.textContent = `⚠️ ${err.message}`;
       }
       showToast(err.message, true);
     }
@@ -1313,7 +1409,7 @@
   }
 
   async function exportCurrentMonthExcel() {
-    const includePhotos = Boolean(document.getElementById('export-include-photos') && document.getElementById('export-include-photos').checked);
+    const includePhotos = state.exportIncludePhotos;
     const doc = await loadMonthLocal(state.currentMonth);
     const rows = getFilteredRows(doc.rows);
     if (rows.length === 0) {
@@ -1321,7 +1417,7 @@
       return;
     }
 
-    showToast(includePhotos ? '正在準備 Excel 與載入憑證照片，請稍候...' : '正在產生 Excel 檔案...');
+    showToast(includePhotos ? '正在產生 Excel 與載入憑證照片，請稍候...' : '正在產生 Excel 檔案...');
     try {
       await ensureExcelJS();
       const wb = new window.ExcelJS.Workbook();
@@ -1349,7 +1445,6 @@
         { header: '憑證照片', key: 'photo', width: includePhotos ? 22 : 12 }
       ];
 
-      // 深藍標題列樣式
       const headerRow = ws.getRow(1);
       headerRow.height = 26;
       headerRow.eachCell(cell => {
@@ -1366,7 +1461,6 @@
         if (r.type === 'income') totalIncome += r.amount;
         else totalExpense += r.amount;
 
-        // 查詢對獎狀態
         let lotStatus = '';
         if (r.invoiceNo) {
           const period = r.invoicePeriod || periodFromDate(r.date);
@@ -1403,10 +1497,7 @@
         if (includePhotos && r.hasReceipt) {
           const dataUrl = await fetchReceiptImage(r);
           if (dataUrl && safeDataUrl(dataUrl)) {
-            const imgId = wb.addImage({
-              base64: dataUrl,
-              extension: 'jpeg'
-            });
+            const imgId = wb.addImage({ base64: dataUrl, extension: 'jpeg' });
             excelRow.height = 115;
             ws.addImage(imgId, {
               tl: { col: 14.1, row: excelRow.number - 0.92 },
@@ -1418,7 +1509,6 @@
         }
       }
 
-      // 彙總列
       ws.addRow({});
       const sumRow = ws.addRow({
         date: '本月合計',
@@ -1446,84 +1536,12 @@
     }
   }
 
-  /* ==================== UI 渲染邏輯 ==================== */
-  function switchTab(tabName) {
-    state.activeTab = tabName;
-    document.querySelectorAll('.tab-panel').forEach(p => {
-      p.classList.toggle('active', p.id === `tab-${tabName}`);
-    });
-    document.querySelectorAll('.nav-tab-btn, .mobile-nav-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
-    });
-    if (tabName === 'records') {
-      renderRecordsTab();
-    } else if (tabName === 'lottery') {
-      renderLotteryTab();
-      if (getLedgerToken() && hasValidRepoConfig()) {
-        const ms = periodToMonths(state.selectedLotteryPeriod);
-        Promise.all([
-          syncLotteryStore().catch(() => {}),
-          ...ms.map(m => syncMonth(m).catch(() => {}))
-        ]).then(() => {
-          if (state.activeTab === 'lottery') renderLotteryTab();
-        });
-      }
-    } else if (tabName === 'settings') {
-      renderSettingsTab();
-    }
-  }
-
-  function renderEntryTypeAndBook() {
-    document.querySelectorAll('#type-seg .seg-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.type === state.entryType);
-    });
-    document.querySelectorAll('#book-seg .seg-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.book === state.entryBook);
-    });
-  }
-
-  function renderEntryCategoryChips() {
-    const wrap = document.getElementById('entry-category-chips');
-    if (!wrap) return;
-    const list = state.entryType === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
-    if (!list.includes(state.entryCategory)) {
-      state.entryCategory = list[0] || '其他';
-    }
-    wrap.innerHTML = list.map(cat => {
-      const active = cat === state.entryCategory ? ' active' : '';
-      return `<button type="button" class="cat-chip${active}" data-action="pick-entry-cat" data-cat="${esc(cat)}">${esc(cat)}</button>`;
-    }).join('');
-  }
-
-  function renderAccountSelects() {
-    const entrySel = document.getElementById('input-account');
-    const filterSel = document.getElementById('filter-account-select');
-    if (entrySel) {
-      const prev = entrySel.value;
-      entrySel.innerHTML = state.config.accounts.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
-      if (state.config.accounts.includes(prev)) entrySel.value = prev;
-    }
-    if (filterSel) {
-      const prev = filterSel.value;
-      filterSel.innerHTML = '<option value="">全部帳戶</option>' + state.config.accounts.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
-      if (state.config.accounts.includes(prev)) filterSel.value = prev;
-    }
-  }
-
-  function renderCategoryFilterSelect() {
-    const sel = document.getElementById('filter-category-select');
-    if (!sel) return;
-    const allCats = Array.from(new Set([...state.config.expenseCategories, ...state.config.incomeCategories]));
-    sel.innerHTML = '<option value="">全部分類</option>' + allCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    sel.value = state.categoryFilter;
-  }
-
+  /* ==================== 主畫面清爽單欄儀表板渲染 ==================== */
   function getFilteredRows(rows) {
     const q = state.searchQuery.trim().toLowerCase();
     return (rows || []).filter(r => {
       if (state.bookFilter !== 'all' && r.bookType !== state.bookFilter) return false;
       if (state.categoryFilter && r.category !== state.categoryFilter) return false;
-      if (state.accountFilter && r.account !== state.accountFilter) return false;
       if (q) {
         const hay = `${r.item} ${r.vendor} ${r.category} ${r.account} ${r.invoiceNo} ${r.buyerId} ${r.sellerId} ${r.note}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1532,21 +1550,132 @@
     });
   }
 
-  async function renderRecordsTab() {
-    const monthLbl = document.getElementById('current-month-label');
-    if (monthLbl) monthLbl.textContent = state.currentMonth;
+  function renderCloudBarHtml() {
+    const hasToken = Boolean(getLedgerToken());
+    const overLimit = state.repoSizeKb != null && state.repoSizeKb >= REPO_WARN_THRESHOLD_KB;
+    const sizeText = state.repoSizeKb != null
+      ? `${(state.repoSizeKb / 1024).toFixed(1)} / 500 MB`
+      : '';
 
-    document.querySelectorAll('#book-filter-pills .filter-pill').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.bookFilter === state.bookFilter);
-    });
+    let cls = 'cloud-bar';
+    let icon = 'cloud_off';
+    let msg = state.syncMessage || '本機模式';
+    if (!hasToken) {
+      icon = 'cloud_off';
+      msg = '本機模式（尚未設定 GitHub Token）';
+    } else if (state.syncState === 'syncing') {
+      cls += ' syncing';
+      icon = 'sync';
+      msg = state.syncMessage || '同步中...';
+    } else if (state.syncState === 'error') {
+      cls += ' error';
+      icon = 'cloud_off';
+      msg = state.syncMessage || '同步失敗';
+    } else if (overLimit) {
+      cls += ' warn';
+      icon = 'warning';
+      msg = `私有 Repo「${state.syncSettings.repo}」已達 ${(state.repoSizeKb / 1024).toFixed(1)} MB（超過 500 MB，建議開新 Repo）`;
+    } else if (state.syncState === 'synced') {
+      cls += ' synced';
+      icon = 'cloud_done';
+      msg = `${state.syncMessage} · ${state.syncSettings.repo}`;
+    } else {
+      icon = 'cloud_queue';
+      msg = `已連結 ${state.syncSettings.repo}`;
+    }
 
-    renderCategoryFilterSelect();
-    renderAccountSelects();
+    return `
+      <div class="${cls}" id="cloud-bar">
+        <div class="cloud-status">
+          <span class="material-symbols-outlined ${state.syncState === 'syncing' ? 'sync-spin' : ''}">${icon}</span>
+          <span>${esc(msg)}</span>
+          ${sizeText && !overLimit ? `<span class="pill pill-neutral pill-mono">${esc(sizeText)}</span>` : ''}
+        </div>
+        <div class="cloud-actions">
+          ${overLimit ? `<button type="button" class="btn small pri" data-action="open-sync-settings">切換 Repo</button>` : ''}
+          <button type="button" class="btn small" data-action="sync-now">
+            <span class="material-symbols-outlined">cloud_sync</span><span>立即同步</span>
+          </button>
+        </div>
+      </div>`;
+  }
+
+  function renderLedgerListHtml(rows) {
+    if (!rows.length) {
+      return '<div class="empty">本月在目前篩選條件下尚無紀錄，按下方「拍發票／收據」或「手動新增」開始記帳</div>';
+    }
+    return rows.map(r => {
+      const thumb = safeDataUrl(state.thumbMap[r.id]);
+      const leftThumb = r.hasReceipt
+        ? (thumb
+          ? `<div class="thumb-box" data-action="view-row-photo" data-id="${esc(r.id)}" title="檢視憑證原圖"><img src="${thumb}" alt="憑證縮圖" /></div>`
+          : `<div class="thumb-box" data-action="view-row-photo" data-id="${esc(r.id)}" title="從雲端檢視憑證"><span class="material-symbols-outlined">photo_camera</span></div>`)
+        : '';
+      const bookPill = r.bookType === 'external'
+        ? '<span class="pill pill-external">外帳</span>'
+        : '<span class="pill pill-internal">內帳</span>';
+      const invPill = r.invoiceNo ? `<span class="pill pill-inv">${esc(r.invoiceNo)}</span>` : '';
+      const ubnPill = r.buyerId ? `<span class="pill pill-ubn">統編 ${esc(r.buyerId)}</span>` : '';
+      const amtCls = r.type === 'income' ? 'is-income' : 'is-expense';
+      const sign = r.type === 'income' ? '+' : '-';
+
+      return `
+        <div class="row" data-action="edit-row" data-id="${esc(r.id)}">
+          ${leftThumb}
+          <div class="main">
+            <div class="t">${esc(r.item || r.vendor || '(未填品項)')}</div>
+            <div class="m">
+              <span class="date-txt">${esc((r.date || '').slice(5).replace('-', '/'))}${r.time ? ' ' + esc(r.time) : ''}</span>
+              ${bookPill}
+              ${catPillHtml(r.category)}
+              ${invPill}
+              ${ubnPill}
+            </div>
+            ${(r.vendor || r.note) ? `<div class="m">${[r.vendor, r.note].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+          </div>
+          <div class="a">
+            <b class="${amtCls}">${sign}${formatMoney(r.amount)}</b>
+            <small>${esc(r.account)}</small>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  async function renderListOnly() {
+    const wrap = $('#ledger-list-wrap');
+    const cnt = $('#filtered-count-pill');
+    if (!wrap) return;
+    const doc = await loadMonthLocal(state.currentMonth);
+    const filtered = getFilteredRows(doc.rows);
+    if (cnt) cnt.textContent = `${filtered.length} / ${doc.rows.length} 筆`;
+    wrap.innerHTML = renderLedgerListHtml(filtered);
+  }
+
+  // 若使用者正在搜尋框輸入文字（特別是中文輸入法組字），只局部刷新清單與同步列避免中斷焦點
+  async function safeRenderMain() {
+    const searchEl = $('#main-search-input');
+    if (searchEl && document.activeElement === searchEl) {
+      const bar = $('#cloud-bar');
+      if (bar) bar.outerHTML = renderCloudBarHtml();
+      await renderListOnly();
+      return;
+    }
+    await render();
+  }
+
+  function isEditingLotteryInputs() {
+    const active = document.activeElement;
+    if (!active || !active.id) return false;
+    return active.id === 'lottery-ai-text' || active.id.startsWith('lot-');
+  }
+
+  async function render() {
+    const appEl = $('#app');
+    if (!appEl) return;
 
     const doc = await loadMonthLocal(state.currentMonth);
     const bookRows = doc.rows.filter(r => state.bookFilter === 'all' || r.bookType === state.bookFilter);
 
-    // KPI 統計（隨內外帳篩選變動）
     let totalExp = 0;
     let totalInc = 0;
     const catTotals = Object.create(null);
@@ -1559,407 +1688,952 @@
       }
     });
 
-    document.getElementById('kpi-expense').textContent = formatMoney(totalExp);
-    document.getElementById('kpi-income').textContent = formatMoney(totalInc);
-    document.getElementById('kpi-net').textContent = formatMoney(totalInc - totalExp);
-    document.getElementById('kpi-count').textContent = String(bookRows.length);
-
-    // 分類占比長條圖
-    const barsWrap = document.getElementById('category-bars');
-    const clearCatBtn = document.getElementById('clear-cat-filter-btn');
-    if (clearCatBtn) clearCatBtn.classList.toggle('hidden', !state.categoryFilter);
-
     const catEntries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
-    if (catEntries.length === 0) {
-      barsWrap.innerHTML = '<div style="color:var(--ink-secondary);font-size:13px;text-align:center;padding:12px;">本月尚無支出紀錄</div>';
-    } else {
-      barsWrap.innerHTML = catEntries.map(([cat, val]) => {
-        const pct = totalExp > 0 ? Math.round((val / totalExp) * 100) : 0;
-        const activeStyle = state.categoryFilter === cat ? 'background:var(--accent-soft);' : '';
-        return `
-          <div class="cat-bar-item" style="${activeStyle}" data-action="filter-by-cat" data-cat="${esc(cat)}">
-            <div class="cat-bar-top">
-              <span class="cat-bar-name">${esc(cat)}</span>
-              <span class="cat-bar-val">${formatMoney(val)} (${pct}%)</span>
-            </div>
-            <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
-          </div>`;
-      }).join('');
-    }
+    const maxCat = Math.max(1, ...catEntries.map(x => x[1]));
 
-    // 明細列表
-    const filtered = getFilteredRows(doc.rows);
-    const countLbl = document.getElementById('filtered-count-label');
-    if (countLbl) countLbl.textContent = `顯示 ${filtered.length} / ${doc.rows.length} 筆`;
+    const usedCats = Array.from(new Set(bookRows.map(r => r.category)));
+    const filteredRows = getFilteredRows(doc.rows);
 
-    const listEl = document.getElementById('ledger-list');
-    if (filtered.length === 0) {
-      listEl.innerHTML = `
-        <div class="empty-state">
-          <span class="material-symbols-outlined">receipt_long</span>
-          <div>本月在目前篩選條件下尚無帳目紀錄</div>
-        </div>`;
-      return;
-    }
-
-    listEl.innerHTML = filtered.map(r => {
-      const bookBadge = r.bookType === 'external'
-        ? '<span class="badge badge-external">外帳</span>'
-        : '<span class="badge badge-internal">內帳</span>';
-      const invBadge = r.invoiceNo ? `<span class="badge badge-inv">${esc(r.invoiceNo)}</span>` : '';
-      const ubnBadge = r.buyerId ? `<span class="badge badge-ubn">統編 ${esc(r.buyerId)}</span>` : '';
-      const amountClass = r.type === 'income' ? 'is-income' : 'is-expense';
-      const amountSign = r.type === 'income' ? '+' : '-';
-      const photoBtn = r.hasReceipt
-        ? `<button type="button" class="btn btn-sm btn-secondary" data-action="view-photo" data-id="${esc(r.id)}" title="檢視憑證照片"><span class="material-symbols-outlined" style="font-size:16px;">photo_camera</span></button>`
-        : '';
-
-      return `
-        <div class="ledger-row">
-          <div class="row-main">
-            <div class="row-top">
-              ${bookBadge}
-              <span class="badge badge-cat">${esc(r.category)}</span>
-              <span class="row-title">${esc(r.item || r.vendor || '(未填品項)')}</span>
-              ${invBadge}
-              ${ubnBadge}
-            </div>
-            <div class="row-meta">
-              <span style="font-family:var(--font-mono);">${esc(r.date)} ${esc(r.time)}</span>
-              <span>· ${esc(r.account)}</span>
-              ${r.vendor ? `<span>· ${esc(r.vendor)}</span>` : ''}
-              ${r.note ? `<span>· ${esc(r.note)}</span>` : ''}
-            </div>
-          </div>
-          <div class="row-right">
-            <div class="row-amount ${amountClass}">${amountSign}${formatMoney(r.amount)}</div>
-            <div class="row-actions">
-              ${photoBtn}
-              <button type="button" class="btn btn-sm btn-secondary" data-action="edit-row" data-id="${esc(r.id)}" title="編輯"><span class="material-symbols-outlined" style="font-size:16px;">edit</span></button>
-              <button type="button" class="btn btn-sm btn-danger" data-action="delete-row" data-id="${esc(r.id)}" title="刪除"><span class="material-symbols-outlined" style="font-size:16px;">delete</span></button>
-            </div>
-          </div>
-        </div>`;
-    }).join('');
-  }
-
-  async function renderLotteryTab() {
-    const periodSel = document.getElementById('lottery-period-select');
-    const periods = generateRecentPeriods(12);
-    if (periodSel) {
-      periodSel.innerHTML = periods.map(p => `<option value="${esc(p)}">${esc(periodDisplayLabel(p))}</option>`).join('');
-      if (!periods.includes(state.selectedLotteryPeriod)) {
-        state.selectedLotteryPeriod = periods[0];
-      }
-      periodSel.value = state.selectedLotteryPeriod;
-    }
-
-    const roc5 = periodToRoc5(state.selectedLotteryPeriod);
-    const mofLink = document.getElementById('mof-official-link');
-    if (mofLink) {
-      mofLink.href = `https://www.etax.nat.gov.tw/etw-main/ETW183W2_${roc5}/`;
-    }
-
-    const draw = state.lottery.periods[state.selectedLotteryPeriod] || null;
-    document.getElementById('lot-special').value = draw ? (draw.special || '') : '';
-    document.getElementById('lot-grand').value = draw ? (draw.grand || '') : '';
-    document.getElementById('lot-first-1').value = draw && draw.first[0] ? draw.first[0] : '';
-    document.getElementById('lot-first-2').value = draw && draw.first[1] ? draw.first[1] : '';
-    document.getElementById('lot-first-3').value = draw && draw.first[2] ? draw.first[2] : '';
-
-    document.getElementById('lottery-result-title').textContent = `${periodDisplayLabel(state.selectedLotteryPeriod)} 對獎結果`;
-
-    // 載入該雙月期對應的兩個月份
-    const months = periodToMonths(state.selectedLotteryPeriod);
-    const invRows = [];
-    for (const m of months) {
-      const mDoc = await loadMonthLocal(m);
-      mDoc.rows.forEach(r => {
-        if (r.invoiceNo && extractInvoice8Digits(r.invoiceNo)) {
-          invRows.push(r);
-        }
-      });
-    }
-
-    let winCount = 0;
-    let totalPrize = 0;
-    const evaluated = invRows.map(r => {
-      const win = matchInvoicePrize(r.invoiceNo, draw);
-      if (win) {
-        winCount++;
-        totalPrize += win.prize;
-      }
-      return { row: r, win };
-    });
-
-    // 中獎者排最前面
-    evaluated.sort((a, b) => ((b.win && b.win.prize) || 0) - ((a.win && a.win.prize) || 0));
-
-    document.getElementById('lot-stat-total').textContent = String(invRows.length);
-    document.getElementById('lot-stat-wins').textContent = String(winCount);
-    document.getElementById('lot-stat-prize').textContent = formatMoney(totalPrize);
-
-    const listEl = document.getElementById('lottery-results-list');
-    if (invRows.length === 0) {
-      listEl.innerHTML = `
-        <div class="empty-state">
-          <span class="material-symbols-outlined">confirmation_number</span>
-          <div>本期（${esc(months.join('、'))}）尚未有含發票號碼的帳目</div>
-        </div>`;
-      return;
-    }
-
-    listEl.innerHTML = evaluated.map(({ row: r, win }) => {
-      const statusBadge = !draw
-        ? '<span class="badge badge-cat">尚未填入本期開獎號</span>'
-        : (win
-          ? `<span class="badge badge-win">🏆 中獎：${esc(win.name)}（${formatMoney(win.prize)}）</span>`
-          : '<span class="badge badge-cat">未中獎</span>');
-      const ubnNote = r.buyerId
-        ? `<span class="badge badge-ubn">統編 ${esc(r.buyerId)} · 執行業務可領獎</span>`
-        : '';
-      const bookBadge = r.bookType === 'external'
-        ? '<span class="badge badge-external">外帳</span>'
-        : '<span class="badge badge-internal">內帳</span>';
-
-      return `
-        <div class="ledger-row" style="${win ? 'border-color:#DA77F2;background:#FDF7FF;' : ''}">
-          <div class="row-main">
-            <div class="row-top">
-              <span class="badge badge-inv">${esc(r.invoiceNo)}</span>
-              ${statusBadge}
-              ${bookBadge}
-              ${ubnNote}
-            </div>
-            <div class="row-meta">
-              <span style="font-family:var(--font-mono);">${esc(r.date)}</span>
-              <span>· ${esc(r.vendor || r.item || r.category)}</span>
-              <span>· 消費 ${formatMoney(r.amount)}</span>
-            </div>
-          </div>
-          ${r.hasReceipt ? `<button type="button" class="btn btn-sm btn-secondary" data-action="view-photo-period" data-month="${esc(monthFromDate(r.date))}" data-id="${esc(r.id)}"><span class="material-symbols-outlined" style="font-size:16px;">photo_camera</span>查圖</button>` : ''}
-        </div>`;
-    }).join('');
-  }
-
-  function renderSettingsTab() {
-    // 金鑰保險箱連線狀態
-    const vaultBox = document.getElementById('vault-connection-status');
-    if (vaultBox) {
-      const hasGemini = Boolean(getGeminiKey());
-      const tokenSource = getLedgerTokenSource();
-      const tokenHtml = tokenSource === VAULT_LEDGER_TOKEN
-        ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定（專屬 github_ledger_token）</span>'
-        : (tokenSource === VAULT_SYNC_TOKEN
-          ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定（自動沿用 github_sync_token）</span>'
-          : '<span style="color:var(--color-expense);font-weight:700;">❌ 尚未設定</span>');
-      vaultBox.innerHTML = `
-        <div><strong>🔑 首頁 BYOK 金鑰保險箱連動狀態：</strong></div>
-        <div>• GitHub 同步 Token（私有 Repo 讀寫）：${tokenHtml}</div>
-        <div>• <code>gemini_api_key</code>（發票與開獎 AI 解析）：${hasGemini ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定</span>' : '<span style="color:var(--color-warn);font-weight:700;">⚠️ 尚未設定（仍可手動與 QR 掃描）</span>'}</div>
-      `;
-    }
-
-    document.getElementById('cfg-owner').value = state.syncSettings.owner;
-    document.getElementById('cfg-repo').value = state.syncSettings.repo;
-    document.getElementById('cfg-branch').value = state.syncSettings.branch;
-    document.getElementById('cfg-default-book').value = state.syncSettings.defaultBook;
-
-    renderRepoQuotaUI();
-
-    // 分類管理列表
-    document.querySelectorAll('#cat-type-switch .filter-pill').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.catType === state.manageCatType);
-    });
-    const list = state.manageCatType === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
-    const catWrap = document.getElementById('cat-manage-list');
-    catWrap.innerHTML = list.map((cat, idx) => `
-      <div class="cat-manage-item">
-        <span class="cat-manage-name">${esc(cat)}</span>
-        <div style="display:flex;gap:4px;">
-          <button type="button" class="btn btn-sm btn-secondary" data-action="cat-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="上移">↑</button>
-          <button type="button" class="btn btn-sm btn-secondary" data-action="cat-down" data-idx="${idx}" ${idx === list.length - 1 ? 'disabled' : ''} title="下移">↓</button>
-          <button type="button" class="btn btn-sm btn-secondary" data-action="cat-rename" data-idx="${idx}">改名</button>
-          <button type="button" class="btn btn-sm btn-danger" data-action="cat-del" data-idx="${idx}" ${list.length <= 1 ? 'disabled' : ''}>刪除</button>
+    appEl.innerHTML = `
+      <!-- 月份導覽與工具按鈕列 -->
+      <div class="month-bar">
+        <div class="month-switcher">
+          <button type="button" class="iconbtn" data-action="prev-month" aria-label="上個月" title="上個月">
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+          <span class="month-label">${esc(state.currentMonth)}</span>
+          <button type="button" class="iconbtn" data-action="next-month" aria-label="下個月" title="下個月">
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
         </div>
-      </div>`).join('');
+        <button type="button" class="iconbtn accent" data-action="open-lottery" aria-label="財政部對獎" title="財政部統一發票對獎">
+          <span class="material-symbols-outlined">confirmation_number</span>
+        </button>
+        <button type="button" class="iconbtn" data-action="open-categories" aria-label="分類與帳戶編修" title="分類與帳戶編修">
+          <span class="material-symbols-outlined">label</span>
+        </button>
+        <button type="button" class="iconbtn" data-action="open-sync-settings" aria-label="同步與備份設定" title="私有 Repo 同步、500MB 容量與備份">
+          <span class="material-symbols-outlined">tune</span>
+        </button>
+      </div>
 
-    // 帳戶管理列表
-    const accWrap = document.getElementById('account-manage-list');
-    accWrap.innerHTML = state.config.accounts.map((acc, idx) => `
-      <span class="badge badge-cat" style="padding:5px 10px;font-size:13px;">
-        ${esc(acc)}
-        ${state.config.accounts.length > 1 ? `<button type="button" data-action="acc-del" data-idx="${idx}" style="border:none;background:transparent;color:var(--color-expense);cursor:pointer;font-weight:700;margin-left:4px;" aria-label="刪除帳戶">×</button>` : ''}
-      </span>`).join('');
+      ${renderCloudBarHtml()}
+
+      <!-- 本月總覽卡片（圓角內外帳切換 + 4 格 KPI） -->
+      <section class="card" aria-label="本月帳務總覽">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">account_balance</span><span>本月總覽</span></h3>
+          <div class="book-pills" role="group" aria-label="內外帳篩選">
+            <button type="button" class="${state.bookFilter === 'all' ? 'on' : ''}" data-action="set-book-filter" data-book="all">全部</button>
+            <button type="button" class="${state.bookFilter === 'internal' ? 'on' : ''}" data-action="set-book-filter" data-book="internal">僅內帳</button>
+            <button type="button" class="${state.bookFilter === 'external' ? 'on' : ''}" data-action="set-book-filter" data-book="external">僅外帳</button>
+          </div>
+        </div>
+        <div class="tiles">
+          <div class="tile exp"><div class="k">本月支出</div><div class="v">${formatMoney(totalExp)}</div></div>
+          <div class="tile inc"><div class="k">本月收入</div><div class="v">${formatMoney(totalInc)}</div></div>
+          <div class="tile net"><div class="k">本月淨結餘</div><div class="v">${formatMoney(totalInc - totalExp)}</div></div>
+          <div class="tile"><div class="k">明細筆數</div><div class="v">${bookRows.length} 筆</div></div>
+        </div>
+      </section>
+
+      <!-- 支出分類小計卡片（全圓角彩色 Pill + 進度條） -->
+      <section class="card" aria-label="支出分類小計">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">donut_small</span><span>支出分類小計</span></h3>
+          ${state.categoryFilter
+            ? `<button type="button" class="btn small" data-action="set-cat-filter" data-cat="">清除篩選：${esc(state.categoryFilter)} ×</button>`
+            : '<span class="muted" style="font-size:12px;">點擊分類可篩選明細</span>'}
+        </div>
+        ${catEntries.length ? `
+          <div class="catlist">
+            ${catEntries.map(([cat, val]) => {
+              const [, fg] = catColor(cat);
+              const pct = totalExp > 0 ? ((val / totalExp) * 100).toFixed(1) : '0.0';
+              const activeCls = state.categoryFilter === cat ? ' is-active' : '';
+              return `
+                <div class="cat-row${activeCls}" data-action="toggle-cat-filter" data-cat="${esc(cat)}">
+                  ${catPillHtml(cat)}
+                  <div class="bar"><i style="width:${(val / maxCat * 100).toFixed(1)}%;background:${fg};opacity:.72"></i></div>
+                  <div class="amt">${formatMoney(val)}</div>
+                  <div class="pct">${pct}%</div>
+                </div>`;
+            }).join('')}
+          </div>` : '<div class="empty" style="padding:12px 0;">本月尚無支出紀錄</div>'}
+      </section>
+
+      <!-- 帳目明細清單（橫向圓角膠囊篩選 + 搜尋 + 點整列編輯） -->
+      <section class="card" aria-label="本月帳目明細">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">receipt_long</span><span>帳目明細</span></h3>
+          <span id="filtered-count-pill" class="pill pill-neutral pill-mono">${filteredRows.length} / ${doc.rows.length} 筆</span>
+        </div>
+
+        ${usedCats.length ? `
+          <div class="filter" role="group" aria-label="分類快速篩選">
+            <button type="button" class="${!state.categoryFilter ? 'on' : ''}" data-action="set-cat-filter" data-cat="">全部</button>
+            ${usedCats.map(c => `
+              <button type="button" class="${state.categoryFilter === c ? 'on' : ''}" data-action="set-cat-filter" data-cat="${esc(c)}">${esc(c)}</button>
+            `).join('')}
+          </div>` : ''}
+
+        <div class="search-wrap">
+          <span class="material-symbols-outlined">search</span>
+          <input type="search" id="main-search-input" class="search-input" value="${esc(state.searchQuery)}" placeholder="搜尋品項、店家、發票號、統編或備註..." />
+        </div>
+
+        <div id="ledger-list-wrap">
+          ${renderLedgerListHtml(filteredRows)}
+        </div>
+      </section>
+
+      <!-- 明細下方清爽功能按鈕列（手動新增 / 匯出 Excel / 財政部對獎） -->
+      <div class="btns" style="margin-bottom:14px;">
+        <button type="button" class="btn" data-action="open-manual-add">
+          <span class="material-symbols-outlined">add</span><span>手動新增</span>
+        </button>
+        <button type="button" class="btn teal" data-action="export-excel">
+          <span class="material-symbols-outlined">download</span><span>匯出本月 Excel</span>
+        </button>
+        <button type="button" class="btn small" data-action="toggle-export-photos" title="切換匯出 Excel 時是否嵌入憑證照片">
+          <span class="material-symbols-outlined">${state.exportIncludePhotos ? 'check_circle' : 'radio_button_unchecked'}</span>
+          <span>Excel 嵌圖</span>
+        </button>
+        <button type="button" class="btn" data-action="open-lottery">
+          <span class="material-symbols-outlined">confirmation_number</span><span>財政部對獎</span>
+        </button>
+      </div>
+
+      <!-- 底部正中央懸浮圓角拍收據大按鈕 (FAB) -->
+      <div class="fab">
+        <button type="button" class="btn-fab-pri" data-action="open-capture">
+          <span class="material-symbols-outlined">photo_camera</span>
+          <span>拍發票／收據</span>
+        </button>
+      </div>`;
   }
 
-  function renderAllViews() {
-    renderEntryTypeAndBook();
-    renderEntryCategoryChips();
-    renderAccountSelects();
-    renderRepoQuotaUI();
-    if (state.activeTab === 'records') renderRecordsTab();
-    if (state.activeTab === 'lottery') renderLotteryTab();
-    if (state.activeTab === 'settings') renderSettingsTab();
+  /* ==================== 共用 Bottom Sheet 與 Lightbox ==================== */
+  function openSheet(name, title, bodyHtml, actions = [], opts = {}) {
+    closeSheet({ keepManualEdit: Boolean(opts.keepManualEdit) });
+    state.activeSheetName = name;
+    state.activeSheetActions = actions;
+    state.activeSheetOpts = opts;
+    const el = document.createElement('div');
+    el.className = 'sheet';
+    el.id = 'sheet';
+    el.innerHTML = `
+      <div class="panel">
+        <div class="ph">
+          <h3 id="sheetTitle">${esc(title)}</h3>
+          <button type="button" class="iconbtn" data-action="close-sheet" aria-label="關閉">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="pb" id="sheetBody">${bodyHtml}</div>
+        ${actions.length ? `
+          <div class="pf" id="sheetFooter">
+            ${actions.map((a, i) => `
+              <button type="button" class="btn ${esc(a.cls || '')}" data-action="sheet-action" data-idx="${i}">
+                ${a.icon ? `<span class="material-symbols-outlined">${esc(a.icon)}</span>` : ''}
+                <span>${esc(a.label)}</span>
+              </button>`).join('')}
+          </div>` : ''}
+      </div>`;
+    $('#sheetRoot').appendChild(el);
+    document.body.style.overflow = 'hidden';
   }
 
-  /* ==================== 表單與操作處理 ==================== */
-  function resetEntryForm() {
-    state.editingRowId = null;
-    state.editingOriginalMonth = null;
-    state.editingOriginalReceiptPath = '';
-    state.entryType = 'expense';
-    state.entryBook = state.syncSettings.defaultBook || 'internal';
-    state.entryCategory = state.config.expenseCategories[0] || '其他';
-    state.pendingReceiptDataUrl = '';
-    state.pendingReceiptPath = '';
-    state.pendingQrResult = null;
-
-    document.getElementById('form-mode-title').textContent = '新增帳目';
-    document.getElementById('save-entry-label').textContent = '儲存這筆帳目';
-    document.getElementById('editing-banner').classList.add('hidden');
-    document.getElementById('ledger-form').reset();
-    document.getElementById('input-date').value = todayIso();
-    document.getElementById('input-time').value = nowTimeHm();
-    document.getElementById('receipt-preview-wrap').classList.add('hidden');
-    document.getElementById('scan-dropzone').classList.remove('has-image');
-    document.getElementById('ai-receipt-status').classList.add('hidden');
-    document.getElementById('receipt-cam-input').value = '';
-    document.getElementById('receipt-file-input').value = '';
-
-    renderEntryTypeAndBook();
-    renderEntryCategoryChips();
-    renderAccountSelects();
+  function closeSheet({ keepManualEdit = false } = {}) {
+    const s = $('#sheet');
+    if (s) s.remove();
+    if (!keepManualEdit) {
+      state.manualEdit = null;
+      state.categoryReturnTo = '';
+    }
+    state.activeSheetName = '';
+    state.activeSheetActions = [];
+    state.activeSheetOpts = {};
+    document.body.style.overflow = '';
   }
 
-  async function handleSaveEntry(ev) {
-    ev.preventDefault();
-    const amountVal = Number(document.getElementById('input-amount').value);
-    const dateVal = document.getElementById('input-date').value || todayIso();
-    const timeVal = document.getElementById('input-time').value || nowTimeHm();
-    const accountVal = document.getElementById('input-account').value || state.config.accounts[0] || '現金';
-    const vendorVal = document.getElementById('input-vendor').value.trim();
-    const itemVal = document.getElementById('input-item').value.trim();
-    const invoiceNo = normalizeInvoiceNo(document.getElementById('input-invoice-no').value);
-    const rawBuyer = document.getElementById('input-buyer-id').value.replace(/\D/g, '');
-    const rawSeller = document.getElementById('input-seller-id').value.replace(/\D/g, '');
-    if (rawBuyer && (rawBuyer.length !== 8 || rawBuyer === '00000000')) {
-      showToast('買方統編須為有效的 8 位數字（若無請留空）', true);
-      document.getElementById('input-buyer-id').focus();
-      return;
-    }
-    if (rawSeller && (rawSeller.length !== 8 || rawSeller === '00000000')) {
-      showToast('賣方統編須為有效的 8 位數字（若無請留空）', true);
-      document.getElementById('input-seller-id').focus();
-      return;
-    }
-    const buyerId = normalizeUbn(rawBuyer);
-    const sellerId = normalizeUbn(rawSeller);
-    const noteVal = document.getElementById('input-note').value.trim();
+  function openLightbox(dataUrl, titleText = '憑證原圖檢視') {
+    const safe = safeDataUrl(dataUrl);
+    if (!safe) return showToast('目前沒有可檢視的憑證照片', true);
+    const root = $('#lightboxRoot');
+    root.innerHTML = `
+      <div class="lightbox" id="lightbox" data-action="close-lightbox">
+        <div class="lightbox-title">${esc(titleText)}</div>
+        <img src="${safe}" alt="憑證原圖" />
+        <button type="button" class="lightbox-close" data-action="close-lightbox">
+          <span class="material-symbols-outlined">close</span><span>關閉檢視</span>
+        </button>
+      </div>`;
+  }
 
-    if (!isValidCalendarDate(dateVal)) {
-      showToast('請輸入有效的日曆日期', true);
-      document.getElementById('input-date').focus();
-      return;
+  async function openLightboxForRow(month, rowId) {
+    const doc = await loadMonthLocal(month);
+    const row = doc.rows.find(r => r.id === rowId);
+    if (!row) return;
+    const reqSeq = ++state.lightboxReqSeq;
+    const root = $('#lightboxRoot');
+    root.innerHTML = `
+      <div class="lightbox" id="lightbox" data-action="close-lightbox">
+        <div class="lightbox-title">${esc(row.date)} ${esc(row.item || row.vendor)}</div>
+        <div style="color:#CBD5E1;padding:24px;"><span class="spin"></span>載入憑證原圖中...</div>
+        <button type="button" class="lightbox-close" data-action="close-lightbox">
+          <span class="material-symbols-outlined">close</span><span>關閉</span>
+        </button>
+      </div>`;
+    const dataUrl = await fetchReceiptImage(row);
+    if (reqSeq !== state.lightboxReqSeq || !$('#lightbox')) return;
+    if (dataUrl) {
+      openLightbox(dataUrl, `${row.date} ${row.item || row.vendor}`);
+    } else {
+      closeLightbox();
+      showToast('找不到憑證原圖（請確認已設定 GitHub Token 並完成同步）', true);
     }
-    if (!Number.isFinite(amountVal) || amountVal <= 0) {
-      showToast('請輸入大於 0 的金額', true);
-      document.getElementById('input-amount').focus();
-      return;
-    }
-    if (!itemVal && !vendorVal) {
-      showToast('請至少填寫品項摘要或店家名稱', true);
-      document.getElementById('input-item').focus();
-      return;
+  }
+
+  function closeLightbox() {
+    state.lightboxReqSeq++;
+    const root = $('#lightboxRoot');
+    if (root) root.innerHTML = '';
+  }
+
+  /* ==================== 批次拍攝（最多 5 張）→ 雙引擎拆卡核對 ==================== */
+  function openCaptureSheet() {
+    state.tray = [];
+    drawCaptureSheet();
+  }
+
+  function drawCaptureSheet() {
+    const slots = [];
+    for (let i = 0; i < MAX_BATCH_PHOTOS; i++) {
+      const t = state.tray[i];
+      if (t) {
+        slots.push(`
+          <div class="slot">
+            <img src="${safeDataUrl(t.thumbDataUrl)}" alt="收據預覽 ${i + 1}" />
+            <button type="button" class="x" data-action="remove-tray" data-idx="${i}" aria-label="移除照片">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>`);
+      } else if (i === state.tray.length) {
+        slots.push(`
+          <div class="slot is-next" data-action="trigger-cam" aria-label="點擊拍照">
+            <span class="material-symbols-outlined">add_a_photo</span>
+          </div>`);
+      } else {
+        slots.push('<div class="slot"></div>');
+      }
     }
 
-    const wasEditing = Boolean(state.editingRowId);
-    const oldRowId = state.editingRowId;
-    const oldMonth = state.editingOriginalMonth;
-    const oldReceiptPath = state.editingOriginalReceiptPath;
-    const targetMonth = monthFromDate(dateVal);
+    const aiNotice = !getGeminiKey()
+      ? '<div class="notice-box warn">⚠️ 尚未設定 <code>gemini_api_key</code>：仍可直接拍台灣電子發票（本地 QR Code 直讀），或至首頁金鑰保險箱補上 Gemini 金鑰啟用 AI 自動拆卡與分類！</div>'
+      : '';
+
+    openSheet('capture', '拍發票／收據（批次辨識）', `
+      ${aiNotice}
+      <div class="muted">一次最多 ${MAX_BATCH_PHOTOS} 張，可連續拍照或從相簿複選。拍完按「開始辨識」，會自動壓縮至 1600px、直讀發票 QR Code 並由 Gemini AI 拆卡分類（一張照片拍多張收據也會自動拆卡）。</div>
+      <div class="tray">${slots.join('')}</div>
+      <div class="btns">
+        <button type="button" class="btn" ${state.tray.length >= MAX_BATCH_PHOTOS ? 'disabled' : ''} data-action="trigger-cam">
+          <span class="material-symbols-outlined">photo_camera</span><span>拍照</span>
+        </button>
+        <button type="button" class="btn" ${state.tray.length >= MAX_BATCH_PHOTOS ? 'disabled' : ''} data-action="trigger-lib">
+          <span class="material-symbols-outlined">photo_library</span><span>從相簿選（可多選）</span>
+        </button>
+      </div>`, [
+      { label: '取消', fn: closeSheet },
+      {
+        label: `開始辨識（${state.tray.length}）`,
+        icon: 'auto_awesome',
+        cls: 'pri',
+        fn: () => {
+          if (!state.tray.length) return showToast('請先拍照或從相簿選取收據照片', true);
+          startBatchRecognize();
+        }
+      }
+    ]);
+  }
+
+  async function addFilesToTray(files) {
+    for (const file of files) {
+      if (state.tray.length >= MAX_BATCH_PHOTOS) {
+        showToast(`一次最多 ${MAX_BATCH_PHOTOS} 張`);
+        break;
+      }
+      try {
+        const prepped = await prepReceiptImage(file);
+        state.tray.push(prepped);
+      } catch (err) {
+        showToast(`照片讀取失敗：${err.message}`, true);
+      }
+    }
+    if (state.activeSheetName === 'capture') drawCaptureSheet();
+  }
+
+  function startBatchRecognize() {
+    const hasGemini = Boolean(getGeminiKey());
+    state.reviewCards = state.tray.map((t, i) => ({
+      id: genId(),
+      photoIdx: i + 1,
+      subIdx: 0,
+      fullDataUrl: t.fullDataUrl,
+      thumbDataUrl: t.thumbDataUrl,
+      approxKb: t.approxKb,
+      qrResult: t.qrResult,
+      status: 'loading',
+      err: '',
+      data: null
+    }));
+    state.tray = [];
+    drawReviewSheet();
+
+    [...state.reviewCards].forEach(async card => {
+      let outCards;
+      try {
+        if (hasGemini) {
+          const base64Body = card.fullDataUrl.split(',')[1];
+          const prompt = buildReceiptBatchPrompt(card.qrResult);
+          const parsed = await callGeminiJson([
+            { text: prompt },
+            { inline_data: { mime_type: 'image/jpeg', data: base64Body } }
+          ]);
+          if (parsed && parsed.error) throw new Error(parsed.error);
+          const rawList = Array.isArray(parsed && parsed.receipts) ? parsed.receipts : [parsed];
+          const validList = rawList.filter(x => x && typeof x === 'object' && !x.error);
+          if (!validList.length) throw new Error('照片中找不到可辨識的收據');
+          outCards = validList.map((rawItem, idx) => ({
+            ...card,
+            id: idx === 0 ? card.id : genId(),
+            subIdx: validList.length > 1 ? idx + 1 : 0,
+            status: 'ok',
+            err: '',
+            data: normalizeAiReceiptItem(rawItem, card.qrResult, validList.length === 1)
+          }));
+        } else if (card.qrResult) {
+          outCards = [{
+            ...card,
+            status: 'ok',
+            err: '',
+            data: normalizeAiReceiptItem({}, card.qrResult, true)
+          }];
+        } else {
+          throw new Error('未設定 Gemini API Key，且此圖未偵測到發票 QR Code（可直接手動填寫）');
+        }
+      } catch (err) {
+        outCards = [{
+          ...card,
+          status: 'error',
+          err: err.message || '辨識失敗',
+          data: normalizeAiReceiptItem({}, card.qrResult, true)
+        }];
+      }
+
+      const idx = state.reviewCards.findIndex(x => x.id === card.id);
+      if (idx < 0) return;
+      state.reviewCards.splice(idx, 1, ...outCards);
+      replaceReviewCardDom(card.id, outCards);
+    });
+  }
+
+  function renderReviewCardFields(card) {
+    const d = card.data;
+    const catList = d.type === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
+    const cats = catList.includes(d.category) ? catList : [...catList, d.category];
+    const accs = state.config.accounts.includes(d.account) ? state.config.accounts : [...state.config.accounts, d.account];
+
+    return `
+      <div class="seg-row">
+        <div class="seg-control">
+          <button type="button" class="seg-btn ${d.type === 'expense' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="type" data-val="expense">支出</button>
+          <button type="button" class="seg-btn ${d.type === 'income' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="type" data-val="income">收入</button>
+        </div>
+        <div class="seg-control">
+          <button type="button" class="seg-btn ${d.bookType === 'internal' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="bookType" data-val="internal">內帳</button>
+          <button type="button" class="seg-btn ${d.bookType === 'external' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="bookType" data-val="external">外帳</button>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <label class="f"><span>金額 (NT$)</span><input type="number" inputmode="decimal" class="amt-big" data-k="amount" value="${esc(d.amount)}" placeholder="0" /></label>
+        <label class="f"><span>日期</span><input type="date" class="mono" data-k="date" value="${esc(d.date)}" /></label>
+        <label class="f"><span>時間</span><input type="time" class="mono" data-k="time" value="${esc(d.time)}" /></label>
+      </div>
+
+      <div class="grid2">
+        <label class="f"><span>分類標籤</span>
+          <select data-k="category">
+            ${cats.map(c => `<option value="${esc(c)}" ${c === d.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="f"><span>帳戶</span>
+          <select data-k="account">
+            ${accs.map(a => `<option value="${esc(a)}" ${a === d.account ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+
+      <div class="grid2">
+        <label class="f"><span>店家／對象</span><input type="text" data-k="vendor" value="${esc(d.vendor)}" maxlength="80" placeholder="例如：7-11、誠品" /></label>
+        <label class="f"><span>品項摘要</span><input type="text" data-k="item" value="${esc(d.item)}" maxlength="120" placeholder="例如：會議便當、A4紙" /></label>
+      </div>
+
+      <div class="grid3">
+        <label class="f"><span>發票號碼</span><input type="text" class="mono" data-k="invoiceNo" value="${esc(d.invoiceNo)}" maxlength="12" placeholder="AB12345678" /></label>
+        <label class="f"><span>買方統編</span><input type="text" class="mono" inputmode="numeric" data-k="buyerId" value="${esc(d.buyerId)}" maxlength="8" placeholder="8碼統編" /></label>
+        <label class="f"><span>賣方統編</span><input type="text" class="mono" inputmode="numeric" data-k="sellerId" value="${esc(d.sellerId)}" maxlength="8" placeholder="8碼統編" /></label>
+      </div>
+
+      <label class="f" style="margin-bottom:0;"><span>備註</span><input type="text" data-k="note" value="${esc(d.note)}" maxlength="200" placeholder="選填補充說明" /></label>
+    `;
+  }
+
+  function renderReviewCardHtml(card) {
+    const thumb = safeDataUrl(card.thumbDataUrl);
+    const statusHtml = card.status === 'loading'
+      ? '<span class="spin"></span>QR Code ＋ Gemini 辨識中...'
+      : (card.status === 'error'
+        ? `<b style="color:var(--color-expense)">辨識提示</b><br />${esc(card.err)}`
+        : `<strong>照片 ${card.photoIdx}${card.subIdx ? `・第 ${card.subIdx} 張` : ''}</strong> · ~${card.approxKb} KB
+           ${card.data && card.data.usedQr ? ' <span class="pill pill-inv">QR 直讀鎖定</span>' : ''}
+           ${card.data && card.data.confidence != null && card.data.confidence < 0.6 ? ' <span class="pill pill-external">信心偏低請核對</span>' : ''}`);
+
+    return `
+      <div class="rcard ${card.status === 'error' ? 'err' : ''}" data-card-id="${esc(card.id)}">
+        <div class="hd">
+          ${thumb ? `<img src="${thumb}" data-action="view-review-img" data-id="${esc(card.id)}" alt="收據縮圖" title="點擊放大檢視原圖" />` : ''}
+          <div class="st">${statusHtml}</div>
+          <button type="button" class="btn small danger" data-action="drop-review-card" data-id="${esc(card.id)}">移除</button>
+        </div>
+        ${card.status === 'loading' ? '' : renderReviewCardFields(card)}
+      </div>`;
+  }
+
+  function updateReviewChrome() {
+    const loadingCount = state.reviewCards.filter(c => c.status === 'loading').length;
+    const titleEl = $('#sheetTitle');
+    if (titleEl) titleEl.textContent = `辨識結果核對（${state.reviewCards.length} 張）`;
+    const submitLabel = $('#sheetFooter button[data-idx="1"] span:last-child');
+    if (submitLabel) submitLabel.textContent = loadingCount ? `辨識中…（${loadingCount}）` : `確定送出（${state.reviewCards.length} 筆）`;
+  }
+
+  // 局部更新單張辨識卡，絕不重繪整個抽屜，避免打斷使用者輸入與鍵盤焦點
+  function replaceReviewCardDom(targetId, outCards) {
+    const existing = document.querySelector(`.rcard[data-card-id="${CSS.escape(targetId)}"]`);
+    if (!existing) {
+      if (state.activeSheetName === 'review') drawReviewSheet();
+      return;
+    }
+    const tpl = document.createElement('template');
+    tpl.innerHTML = outCards.map(renderReviewCardHtml).join('');
+    existing.replaceWith(tpl.content);
+    updateReviewChrome();
+  }
+
+  function syncReviewCardInputs() {
+    state.reviewCards.forEach(c => {
+      const el = document.querySelector(`.rcard[data-card-id="${CSS.escape(c.id)}"]`);
+      if (!el || !c.data || c.status === 'loading') return;
+      el.querySelectorAll('[data-k]').forEach(inp => {
+        c.data[inp.dataset.k] = inp.value;
+      });
+    });
+  }
+
+  function drawReviewSheet() {
+    const loadingCount = state.reviewCards.filter(c => c.status === 'loading').length;
+    const body = state.reviewCards.map(renderReviewCardHtml).join('') || '<div class="empty">沒有待核對卡片</div>';
+    const confirmAbandon = () => {
+      if (window.confirm('確定放棄這批尚未送出的辨識結果嗎？')) {
+        state.reviewCards = [];
+        closeSheet();
+      }
+    };
+    openSheet('review', `辨識結果核對（${state.reviewCards.length} 張）`, body, [
+      { label: '放棄', fn: confirmAbandon },
+      {
+        label: loadingCount ? `辨識中…（${loadingCount}）` : `確定送出（${state.reviewCards.length} 筆）`,
+        icon: 'check',
+        cls: 'pri',
+        fn: commitReviewCards
+      }
+    ], { modal: true, onClose: confirmAbandon });
+  }
+
+  async function commitReviewCards() {
+    if (state.isSubmitting) return;
+    if (state.reviewCards.some(c => c.status === 'loading')) {
+      return showToast('還有收據正在辨識中，請稍候一下', true);
+    }
+    syncReviewCardInputs();
+
+    // 逐筆驗證
+    for (const c of state.reviewCards) {
+      const d = c.data;
+      const amt = Number(d.amount);
+      const rawBuyer = String(d.buyerId || '').replace(/\D/g, '');
+      const rawSeller = String(d.sellerId || '').replace(/\D/g, '');
+      let errMsg = '';
+      if (!isValidCalendarDate(d.date)) errMsg = '日期格式無效';
+      else if (!Number.isFinite(amt) || amt <= 0) errMsg = '金額須大於 0';
+      else if (!String(d.item || '').trim() && !String(d.vendor || '').trim()) errMsg = '請至少填寫品項或店家';
+      else if (rawBuyer && (rawBuyer.length !== 8 || rawBuyer === '00000000')) errMsg = '買方統編須為有效 8 碼數字';
+      else if (rawSeller && (rawSeller.length !== 8 || rawSeller === '00000000')) errMsg = '賣方統編須為有效 8 碼數字';
+
+      if (errMsg) {
+        showToast(`照片 ${c.photoIdx}：${errMsg}`, true);
+        const el = document.querySelector(`.rcard[data-card-id="${CSS.escape(c.id)}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+
+    state.isSubmitting = true;
+    const footerBtns = document.querySelectorAll('#sheetFooter button');
+    footerBtns.forEach(b => { b.disabled = true; });
+
+    const touchedMonths = new Set();
+    let newestMonth = state.currentMonth;
+    const now = Date.now();
+    let savedCount = 0;
+
+    try {
+      for (const c of state.reviewCards) {
+        const d = c.data;
+        const targetMonth = monthFromDate(d.date);
+        const targetYear = targetMonth.slice(0, 4);
+        const rowId = genId();
+        const hasPhoto = Boolean(safeDataUrl(c.fullDataUrl));
+        const receiptPath = hasPhoto ? `ledger/${targetYear}/receipts/${targetMonth}/${rowId}.jpg` : '';
+
+        const row = sanitizeRow({
+          id: rowId,
+          type: d.type === 'income' ? 'income' : 'expense',
+          bookType: d.bookType === 'external' ? 'external' : 'internal',
+          date: d.date,
+          time: d.time || nowTimeHm(),
+          category: d.category || state.config.expenseCategories[0] || '其他',
+          account: d.account || state.config.accounts[0] || '現金',
+          vendor: String(d.vendor || '').trim(),
+          item: String(d.item || d.vendor || '').trim(),
+          amount: Math.round(Number(d.amount)),
+          invoiceNo: normalizeInvoiceNo(d.invoiceNo || ''),
+          buyerId: normalizeUbn(d.buyerId || ''),
+          sellerId: normalizeUbn(d.sellerId || ''),
+          hasReceipt: hasPhoto,
+          receiptPath,
+          note: String(d.note || '').trim(),
+          source: d.usedQr ? 'qr+ai' : 'ai-batch',
+          updatedAt: now
+        });
+
+        const doc = await loadMonthLocal(targetMonth);
+        doc.rows.unshift(row);
+        doc.rows.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+        doc.updated = now;
+        await saveMonthLocal(doc);
+        touchedMonths.add(targetMonth);
+        newestMonth = targetMonth;
+
+        if (hasPhoto && receiptPath) {
+          if (safeDataUrl(c.thumbDataUrl)) state.thumbMap[rowId] = c.thumbDataUrl;
+          await idbPut('receipts', {
+            id: rowId,
+            receiptPath,
+            dataUrl: c.fullDataUrl,
+            thumb: safeDataUrl(c.thumbDataUrl) || '',
+            uploaded: false,
+            updatedAt: now
+          });
+        }
+      }
+
+      savedCount = state.reviewCards.length;
+      state.reviewCards = [];
+      state.currentMonth = newestMonth;
+      closeSheet();
+      await render();
+      showToast(`已成功入帳 ${savedCount} 筆收據！`);
+    } catch (err) {
+      footerBtns.forEach(b => { b.disabled = false; });
+      showToast(`儲存失敗：${err.message}`, true);
+      return;
+    } finally {
+      state.isSubmitting = false;
+    }
+
+    // 背景同步所有受影響月份與 1600px 憑證原圖
+    if (getLedgerToken() && hasValidRepoConfig()) {
+      setSyncStatus('syncing', '正在同步帳目與憑證...');
+      try {
+        for (const m of touchedMonths) {
+          await syncMonth(m, { pushIfEmpty: true });
+        }
+        await syncPendingReceipts();
+        await checkRepoQuota();
+        const overLimit = state.repoSizeKb != null && state.repoSizeKb >= REPO_WARN_THRESHOLD_KB;
+        setSyncStatus(overLimit ? 'warn' : 'synced', `已同步 ${nowTimeHm()}`);
+        await safeRenderMain();
+      } catch (err) {
+        setSyncStatus('error', '同步失敗');
+        showToast(`已存本機，但雲端同步失敗：${err.message}`, true);
+      }
+    }
+  }
+
+  /* ==================== 手動新增／單筆編輯 Bottom Sheet ==================== */
+  async function openManualEditSheet(rowId = null) {
+    let base = null;
+    if (rowId) {
+      const doc = await loadMonthLocal(state.currentMonth);
+      base = doc.rows.find(r => r.id === rowId);
+      if (!base) return;
+    }
+
+    const sessionSeq = ++state.manualSessionSeq;
+    state.manualEdit = {
+      sessionSeq,
+      isEdit: Boolean(base),
+      rowId: base ? base.id : null,
+      originalMonth: base ? state.currentMonth : null,
+      originalReceiptPath: base ? (base.receiptPath || '') : '',
+      type: base ? base.type : 'expense',
+      bookType: base ? base.bookType : (state.syncSettings.defaultBook || 'internal'),
+      category: base ? base.category : (state.config.expenseCategories[0] || '其他'),
+      account: base ? base.account : (state.config.accounts[0] || '現金'),
+      date: base ? base.date : todayIso(),
+      time: base ? base.time : nowTimeHm(),
+      amount: base ? String(base.amount) : '',
+      vendor: base ? base.vendor : '',
+      item: base ? base.item : '',
+      invoiceNo: base ? base.invoiceNo : '',
+      buyerId: base ? base.buyerId : '',
+      sellerId: base ? base.sellerId : '',
+      note: base ? base.note : '',
+      fullDataUrl: '',
+      thumbDataUrl: base ? (state.thumbMap[base.id] || '') : '',
+      receiptPath: base ? (base.receiptPath || '') : '',
+      hasReceipt: Boolean(base && base.hasReceipt),
+      qrResult: null
+    };
+
+    drawManualEditSheet();
+
+    // 若編輯的舊紀錄有憑證，背景載入完整圖以便放大檢視（以 sessionSeq 防止競態覆寫）
+    if (base && base.hasReceipt) {
+      const full = await fetchReceiptImage(base);
+      const safeFull = safeDataUrl(full);
+      if (
+        safeFull
+        && state.activeSheetName === 'manual'
+        && state.manualEdit
+        && state.manualEdit.sessionSeq === sessionSeq
+        && state.manualEdit.hasReceipt
+      ) {
+        state.manualEdit.fullDataUrl = safeFull;
+        if (!state.manualEdit.thumbDataUrl) {
+          state.manualEdit.thumbDataUrl = safeDataUrl(state.thumbMap[base.id]) || safeFull;
+        }
+        const imgEl = $('#manual-receipt-thumb');
+        if (imgEl) {
+          imgEl.src = safeDataUrl(state.manualEdit.thumbDataUrl) || safeFull;
+          imgEl.style.display = 'block';
+        }
+        const aiBtn = $('#manual-ai-btn');
+        if (aiBtn) aiBtn.style.display = 'inline-flex';
+      }
+    }
+  }
+
+  function syncManualInputsToState() {
+    const m = state.manualEdit;
+    if (!m) return;
+    const read = id => { const el = $(id); return el ? el.value : null; };
+    const amt = read('#m-amount'); if (amt !== null) m.amount = amt;
+    const dt = read('#m-date'); if (dt !== null) m.date = dt;
+    const tm = read('#m-time'); if (tm !== null) m.time = tm;
+    const acc = read('#m-account'); if (acc !== null) m.account = acc;
+    const ven = read('#m-vendor'); if (ven !== null) m.vendor = ven;
+    const itm = read('#m-item'); if (itm !== null) m.item = itm;
+    const inv = read('#m-invoice'); if (inv !== null) m.invoiceNo = inv;
+    const buy = read('#m-buyer'); if (buy !== null) m.buyerId = buy;
+    const sel = read('#m-seller'); if (sel !== null) m.sellerId = sel;
+    const nt = read('#m-note'); if (nt !== null) m.note = nt;
+  }
+
+  function drawManualEditSheet() {
+    const m = state.manualEdit;
+    if (!m) return;
+    const baseCats = m.type === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
+    // 編輯已刪除之歷史分類時，保留原分類文字避免被靜默替換
+    const catList = (m.category && !baseCats.includes(m.category))
+      ? [...baseCats, m.category]
+      : baseCats;
+    if (!m.category) m.category = catList[0] || '其他';
+    const accs = state.config.accounts.includes(m.account) ? state.config.accounts : [...state.config.accounts, m.account];
+    const previewSrc = safeDataUrl(m.thumbDataUrl) || safeDataUrl(m.fullDataUrl);
+
+    const bodyHtml = `
+      <div class="rcard" style="margin-bottom:0;">
+        <div class="seg-row">
+          <div class="seg-control">
+            <button type="button" class="seg-btn ${m.type === 'expense' ? 'active' : ''}" data-action="manual-seg" data-field="type" data-val="expense">支出</button>
+            <button type="button" class="seg-btn ${m.type === 'income' ? 'active' : ''}" data-action="manual-seg" data-field="type" data-val="income">收入</button>
+          </div>
+          <div class="seg-control">
+            <button type="button" class="seg-btn ${m.bookType === 'internal' ? 'active' : ''}" data-action="manual-seg" data-field="bookType" data-val="internal">內帳</button>
+            <button type="button" class="seg-btn ${m.bookType === 'external' ? 'active' : ''}" data-action="manual-seg" data-field="bookType" data-val="external">外帳</button>
+          </div>
+        </div>
+
+        <label class="f">
+          <span>金額 (NT$ 台幣)</span>
+          <input type="number" id="m-amount" class="amt-big" inputmode="decimal" min="0" step="1" value="${esc(m.amount)}" placeholder="0" />
+        </label>
+
+        <div class="grid2">
+          <label class="f"><span>日期</span><input type="date" id="m-date" class="mono" value="${esc(m.date)}" /></label>
+          <label class="f"><span>時間</span><input type="time" id="m-time" class="mono" value="${esc(m.time)}" /></label>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--ink-secondary);margin-bottom:4px;">
+            <span>分類標籤</span>
+            <button type="button" class="btn small" data-action="open-categories" style="padding:2px 9px;font-size:11.5px;">編修分類</button>
+          </div>
+          <div class="chip-group">
+            ${catList.map(c => `
+              <button type="button" class="cat-chip ${c === m.category ? 'active' : ''}" data-action="manual-pick-cat" data-cat="${esc(c)}">${esc(c)}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="grid2">
+          <label class="f"><span>付款／入帳帳戶</span>
+            <select id="m-account">
+              ${accs.map(a => `<option value="${esc(a)}" ${a === m.account ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="f"><span>店家／對象</span><input type="text" id="m-vendor" value="${esc(m.vendor)}" maxlength="80" placeholder="例如：7-11、誠品" /></label>
+        </div>
+
+        <label class="f"><span>品項摘要</span><input type="text" id="m-item" value="${esc(m.item)}" maxlength="120" placeholder="例如：會議便當、A4 影印紙、進修課程費" /></label>
+
+        <div class="grid3">
+          <label class="f"><span>發票號碼</span><input type="text" id="m-invoice" class="mono" value="${esc(m.invoiceNo)}" maxlength="12" placeholder="AB12345678" /></label>
+          <label class="f"><span>買方統編</span><input type="text" id="m-buyer" class="mono" inputmode="numeric" value="${esc(m.buyerId)}" maxlength="8" placeholder="8碼統編" /></label>
+          <label class="f"><span>賣方統編</span><input type="text" id="m-seller" class="mono" inputmode="numeric" value="${esc(m.sellerId)}" maxlength="8" placeholder="8碼統編" /></label>
+        </div>
+
+        <label class="f"><span>備註</span><input type="text" id="m-note" value="${esc(m.note)}" maxlength="200" placeholder="選填補充說明、專案代號..." /></label>
+
+        <!-- 選配附加／檢視憑證照片 -->
+        <div style="background:var(--bg-subtle);border:1px solid var(--line-default);border-radius:12px;padding:10px 12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">憑證照片（1600px · Q0.8）</span>
+            <div class="btns" style="gap:6px;">
+              <button type="button" class="btn small" data-action="manual-cam"><span class="material-symbols-outlined">photo_camera</span><span>拍照</span></button>
+              <button type="button" class="btn small" data-action="manual-lib"><span class="material-symbols-outlined">photo_library</span><span>選圖</span></button>
+              ${m.hasReceipt ? '<button type="button" class="btn small danger" data-action="manual-clear-photo">移除圖</button>' : ''}
+            </div>
+          </div>
+          ${m.hasReceipt ? `
+            <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <img id="manual-receipt-thumb" src="${previewSrc}" data-action="manual-view-photo" alt="憑證縮圖"
+                style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line-default);cursor:zoom-in;${previewSrc ? '' : 'display:none;'}" />
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <span class="muted" style="font-size:12px;">點擊縮圖可放大檢視原圖</span>
+                <button type="button" id="manual-ai-btn" class="btn small teal" data-action="manual-run-ai" style="${safeDataUrl(m.fullDataUrl) ? '' : 'display:none;'}"><span class="material-symbols-outlined">auto_awesome</span><span>AI 辨識帶入此筆</span></button>
+              </div>
+            </div>` : ''}
+        </div>
+      </div>`;
+
+    const actions = [
+      ...(m.isEdit ? [{ label: '刪除', icon: 'delete', cls: 'danger', fn: () => deleteRowById(m.rowId) }] : []),
+      { label: '取消', fn: closeSheet },
+      { label: m.isEdit ? '儲存變更' : '儲存帳目', icon: 'save', cls: 'pri', fn: saveManualEdit }
+    ];
+
+    openSheet('manual', m.isEdit ? '編輯帳目' : '手動新增帳目', bodyHtml, actions, { keepManualEdit: true });
+  }
+
+  async function handleManualPhotoSelected(file) {
+    if (!file || !state.manualEdit) return;
+    try {
+      syncManualInputsToState();
+      const res = await prepReceiptImage(file);
+      const m = state.manualEdit;
+      m.fullDataUrl = res.fullDataUrl;
+      m.thumbDataUrl = res.thumbDataUrl;
+      m.hasReceipt = true;
+      m.qrResult = res.qrResult;
+      if (res.qrResult) {
+        m.invoiceNo = res.qrResult.invoiceNo;
+        m.date = res.qrResult.date;
+        if (res.qrResult.amount > 0) m.amount = String(res.qrResult.amount);
+        if (res.qrResult.buyerId) m.buyerId = res.qrResult.buyerId;
+        if (res.qrResult.sellerId) m.sellerId = res.qrResult.sellerId;
+        showToast('已直讀電子發票 QR Code 並填入欄位！');
+      } else {
+        showToast(`已附加憑證（~${res.approxKb} KB），可點「AI 辨識帶入」`);
+      }
+      drawManualEditSheet();
+    } catch (err) {
+      showToast(`照片處理失敗：${err.message}`, true);
+    }
+  }
+
+  async function runAiOnManualSheet() {
+    const m = state.manualEdit;
+    if (!m || !safeDataUrl(m.fullDataUrl)) return showToast('請先附加憑證照片', true);
+    syncManualInputsToState();
+    showToast('✨ Gemini AI 辨識中...');
+    try {
+      const base64Body = m.fullDataUrl.split(',')[1];
+      const parsed = await callGeminiJson([
+        { text: buildReceiptBatchPrompt(m.qrResult) },
+        { inline_data: { mime_type: 'image/jpeg', data: base64Body } }
+      ]);
+      const rawList = Array.isArray(parsed && parsed.receipts) ? parsed.receipts : [parsed];
+      const first = rawList.find(x => x && typeof x === 'object' && !x.error);
+      if (!first) throw new Error('無法辨識收據內容');
+      const norm = normalizeAiReceiptItem(first, m.qrResult, true);
+      m.type = 'expense';
+      m.bookType = norm.bookType;
+      m.date = norm.date;
+      m.time = norm.time;
+      m.category = norm.category;
+      m.account = norm.account;
+      m.vendor = norm.vendor || m.vendor;
+      m.item = norm.item || m.item;
+      if (norm.amount) m.amount = String(norm.amount);
+      if (norm.invoiceNo) m.invoiceNo = norm.invoiceNo;
+      if (norm.buyerId) m.buyerId = norm.buyerId;
+      if (norm.sellerId) m.sellerId = norm.sellerId;
+      if (norm.note) m.note = norm.note;
+      drawManualEditSheet();
+      showToast('AI 辨識完成，請確認後點儲存！');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function saveManualEdit() {
+    if (state.isSubmitting) return;
+    syncManualInputsToState();
+    const m = state.manualEdit;
+    if (!m) return;
+
+    const amountVal = Number(m.amount);
+    const rawBuyer = String(m.buyerId || '').replace(/\D/g, '');
+    const rawSeller = String(m.sellerId || '').replace(/\D/g, '');
+
+    if (!isValidCalendarDate(m.date)) return showToast('請輸入有效的日曆日期', true);
+    if (!Number.isFinite(amountVal) || amountVal <= 0) return showToast('請輸入大於 0 的金額', true);
+    if (!String(m.item || '').trim() && !String(m.vendor || '').trim()) return showToast('請至少填寫品項摘要或店家名稱', true);
+    if (rawBuyer && (rawBuyer.length !== 8 || rawBuyer === '00000000')) return showToast('買方統編須為有效的 8 位數字（若無請留空）', true);
+    if (rawSeller && (rawSeller.length !== 8 || rawSeller === '00000000')) return showToast('賣方統編須為有效的 8 位數字（若無請留空）', true);
+
+    state.isSubmitting = true;
+    const footerBtns = document.querySelectorAll('#sheetFooter button');
+    footerBtns.forEach(b => { b.disabled = true; });
+
+    const targetMonth = monthFromDate(m.date);
     const targetYear = targetMonth.slice(0, 4);
-    const movedAcrossMonths = Boolean(wasEditing && oldMonth && oldMonth !== targetMonth);
-
-    // 跨月移動帳目時強制生成全新 ID，徹底避免舊月份 Tombstone 毒化
-    const rowId = movedAcrossMonths ? genId() : (oldRowId || genId());
-    const hasNewPhoto = Boolean(safeDataUrl(state.pendingReceiptDataUrl));
-    const hasReceipt = hasNewPhoto || Boolean(state.pendingReceiptPath);
+    const movedAcrossMonths = Boolean(m.isEdit && m.originalMonth && m.originalMonth !== targetMonth);
+    const rowId = movedAcrossMonths ? genId() : (m.rowId || genId());
+    const hasNewPhoto = Boolean(safeDataUrl(m.fullDataUrl));
+    const hasReceipt = m.hasReceipt && (hasNewPhoto || Boolean(m.receiptPath));
     const receiptPath = hasReceipt
-      ? (movedAcrossMonths || !state.pendingReceiptPath
+      ? (movedAcrossMonths || !m.receiptPath
         ? `ledger/${targetYear}/receipts/${targetMonth}/${rowId}.jpg`
-        : state.pendingReceiptPath)
+        : m.receiptPath)
       : '';
 
     const row = sanitizeRow({
       id: rowId,
-      type: state.entryType,
-      bookType: state.entryBook,
-      date: dateVal,
-      time: timeVal,
-      category: state.entryCategory,
-      account: accountVal,
-      item: itemVal || vendorVal,
-      vendor: vendorVal,
+      type: m.type,
+      bookType: m.bookType,
+      date: m.date,
+      time: m.time || nowTimeHm(),
+      category: m.category,
+      account: m.account,
+      vendor: String(m.vendor || '').trim(),
+      item: String(m.item || m.vendor || '').trim(),
       amount: Math.round(amountVal),
-      invoiceNo,
-      sellerId,
-      buyerId,
+      invoiceNo: normalizeInvoiceNo(m.invoiceNo || ''),
+      buyerId: normalizeUbn(rawBuyer),
+      sellerId: normalizeUbn(rawSeller),
       hasReceipt,
       receiptPath,
-      note: noteVal,
-      source: state.pendingQrResult ? 'qr+ai' : 'manual',
+      note: String(m.note || '').trim(),
+      source: m.qrResult ? 'qr+ai' : 'manual',
       updatedAt: Date.now()
     });
 
-    // 若跨月移動：從舊月份刪除舊 ID，準備一併同步舊月份並清理舊圖片
     let staleRemoteReceiptToDelete = '';
-    if (movedAcrossMonths && oldRowId && oldMonth) {
-      const oldDoc = await loadMonthLocal(oldMonth);
-      oldDoc.rows = oldDoc.rows.filter(r => r.id !== oldRowId);
-      if (!oldDoc.deletedIds.includes(oldRowId)) oldDoc.deletedIds.push(oldRowId);
-      oldDoc.updated = Date.now();
-      await saveMonthLocal(oldDoc);
-      await idbDelete('receipts', oldRowId).catch(() => {});
-      if (isValidReceiptPath(oldReceiptPath) && oldReceiptPath !== receiptPath) {
-        staleRemoteReceiptToDelete = oldReceiptPath;
+    const wasEdit = m.isEdit;
+    const oldMonth = m.originalMonth;
+
+    try {
+      if (movedAcrossMonths && m.rowId && m.originalMonth) {
+        const oldDoc = await loadMonthLocal(m.originalMonth);
+        oldDoc.rows = oldDoc.rows.filter(r => r.id !== m.rowId);
+        if (!oldDoc.deletedIds.includes(m.rowId)) oldDoc.deletedIds.push(m.rowId);
+        oldDoc.updated = Date.now();
+        await saveMonthLocal(oldDoc);
+        await idbDelete('receipts', m.rowId).catch(() => {});
+        delete state.thumbMap[m.rowId];
+        if (isValidReceiptPath(m.originalReceiptPath) && m.originalReceiptPath !== receiptPath) {
+          staleRemoteReceiptToDelete = m.originalReceiptPath;
+        }
+      } else if (m.isEdit && !hasReceipt && isValidReceiptPath(m.originalReceiptPath)) {
+        await idbDelete('receipts', rowId).catch(() => {});
+        delete state.thumbMap[rowId];
+        staleRemoteReceiptToDelete = m.originalReceiptPath;
       }
-    } else if (wasEditing && !hasReceipt && isValidReceiptPath(oldReceiptPath)) {
-      // 同月編輯且使用者移除了原本的憑證照片：清除本機並標記清理遠端
-      await idbDelete('receipts', rowId).catch(() => {});
-      staleRemoteReceiptToDelete = oldReceiptPath;
+
+      const doc = await loadMonthLocal(targetMonth);
+      const idx = doc.rows.findIndex(r => r.id === rowId);
+      if (idx >= 0) doc.rows[idx] = row;
+      else doc.rows.unshift(row);
+      doc.deletedIds = doc.deletedIds.filter(id => id !== rowId);
+      doc.rows.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+      doc.updated = Date.now();
+      await saveMonthLocal(doc);
+
+      if (hasNewPhoto && receiptPath) {
+        const thumb = safeDataUrl(m.thumbDataUrl) || await createThumbFromDataUrl(m.fullDataUrl);
+        if (thumb) state.thumbMap[rowId] = thumb;
+        await idbPut('receipts', {
+          id: rowId,
+          receiptPath,
+          dataUrl: m.fullDataUrl,
+          thumb,
+          uploaded: false,
+          updatedAt: Date.now()
+        });
+      }
+
+      state.manualEdit = null;
+      state.currentMonth = targetMonth;
+      closeSheet();
+      await render();
+      showToast(wasEdit ? '已更新帳目！' : '已儲存這筆帳目！');
+    } catch (err) {
+      footerBtns.forEach(b => { b.disabled = false; });
+      showToast(`儲存失敗：${err.message}`, true);
+      return;
+    } finally {
+      state.isSubmitting = false;
     }
 
-    const doc = await loadMonthLocal(targetMonth);
-    const idx = doc.rows.findIndex(r => r.id === rowId);
-    if (idx >= 0) {
-      doc.rows[idx] = row;
-    } else {
-      doc.rows.unshift(row);
-    }
-    doc.deletedIds = doc.deletedIds.filter(id => id !== rowId);
-    doc.rows.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
-    doc.updated = Date.now();
-    await saveMonthLocal(doc);
-
-    // 存憑證照片到本機 IndexedDB
-    if (hasNewPhoto && receiptPath) {
-      await idbPut('receipts', {
-        id: rowId,
-        receiptPath,
-        dataUrl: state.pendingReceiptDataUrl,
-        uploaded: false,
-        updatedAt: Date.now()
-      });
-    }
-
-    state.currentMonth = targetMonth;
-    resetEntryForm();
-    showToast(wasEditing ? '已更新帳目！' : '已儲存這筆帳目！');
-
-    // 同步到私有 Repo（含跨月舊帳同步與舊憑證清理）
     if (getLedgerToken() && hasValidRepoConfig()) {
-      updateSyncHeaderStatus('syncing', '同步中...');
+      setSyncStatus('syncing', '同步中...');
       try {
         if (movedAcrossMonths && oldMonth) {
           await syncMonth(oldMonth, { pushIfEmpty: true });
@@ -1972,67 +2646,21 @@
           await ghDeleteFile(staleRemoteReceiptToDelete, `ledger(receipt): remove stale ${staleRemoteReceiptToDelete}`).catch(() => {});
         }
         await checkRepoQuota();
-        updateSyncHeaderStatus('ok', `已同步 ${nowTimeHm()}`);
+        const overLimit = state.repoSizeKb != null && state.repoSizeKb >= REPO_WARN_THRESHOLD_KB;
+        setSyncStatus(overLimit ? 'warn' : 'synced', `已同步 ${nowTimeHm()}`);
+        await safeRenderMain();
       } catch (err) {
-        updateSyncHeaderStatus('err', '雲端同步失敗');
+        setSyncStatus('error', '同步失敗');
         showToast(`已存本機，但雲端同步失敗：${err.message}`, true);
       }
     }
   }
 
-  async function startEditRow(rowId) {
-    const doc = await loadMonthLocal(state.currentMonth);
-    const row = doc.rows.find(r => r.id === rowId);
-    if (!row) return;
-
-    state.editingRowId = row.id;
-    state.editingOriginalMonth = state.currentMonth;
-    state.editingOriginalReceiptPath = row.receiptPath || '';
-    state.entryType = row.type;
-    state.entryBook = row.bookType;
-    state.entryCategory = row.category;
-    state.pendingReceiptPath = row.receiptPath || '';
-    state.pendingReceiptDataUrl = '';
-    state.pendingQrResult = null;
-
-    document.getElementById('form-mode-title').textContent = '編輯帳目';
-    document.getElementById('save-entry-label').textContent = '儲存變更';
-    document.getElementById('editing-banner').classList.remove('hidden');
-    document.getElementById('editing-banner-text').textContent = `正在編輯：${row.date} ${row.item}`;
-
-    document.getElementById('input-amount').value = row.amount;
-    document.getElementById('input-date').value = row.date;
-    document.getElementById('input-time').value = row.time;
-    document.getElementById('input-vendor').value = row.vendor;
-    document.getElementById('input-item').value = row.item;
-    document.getElementById('input-invoice-no').value = row.invoiceNo;
-    document.getElementById('input-buyer-id').value = row.buyerId;
-    document.getElementById('input-seller-id').value = row.sellerId;
-    document.getElementById('input-note').value = row.note;
-
-    renderEntryTypeAndBook();
-    renderEntryCategoryChips();
-    renderAccountSelects();
-    document.getElementById('input-account').value = row.account;
-
-    if (row.hasReceipt) {
-      const dataUrl = await fetchReceiptImage(row);
-      if (dataUrl) {
-        state.pendingReceiptDataUrl = dataUrl;
-        showReceiptPreview(dataUrl, '既有憑證');
-      }
-    } else {
-      document.getElementById('receipt-preview-wrap').classList.add('hidden');
-      document.getElementById('scan-dropzone').classList.remove('has-image');
-    }
-
-    switchTab('entry');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
   async function deleteRowById(rowId) {
+    if (state.isSubmitting) return;
     if (!window.confirm('確定要刪除這筆帳目嗎？')) return;
-    const doc = await loadMonthLocal(state.currentMonth);
+    const targetMonth = (state.manualEdit && state.manualEdit.originalMonth) || state.currentMonth;
+    const doc = await loadMonthLocal(targetMonth);
     const targetRow = doc.rows.find(r => r.id === rowId);
     const remoteReceiptToDel = targetRow && isValidReceiptPath(targetRow.receiptPath) ? targetRow.receiptPath : '';
     doc.rows = doc.rows.filter(r => r.id !== rowId);
@@ -2040,104 +2668,277 @@
     doc.updated = Date.now();
     await saveMonthLocal(doc);
     await idbDelete('receipts', rowId).catch(() => {});
-    renderRecordsTab();
+    delete state.thumbMap[rowId];
+
+    state.manualEdit = null;
+    closeSheet();
+    await render();
     showToast('已刪除該筆帳目');
+
     if (getLedgerToken() && hasValidRepoConfig()) {
-      updateSyncHeaderStatus('syncing', '同步中...');
+      setSyncStatus('syncing', '同步刪除中...');
       Promise.all([
-        syncMonth(state.currentMonth, { pushIfEmpty: true }),
+        syncMonth(targetMonth, { pushIfEmpty: true }),
         remoteReceiptToDel ? ghDeleteFile(remoteReceiptToDel, `ledger(receipt): delete ${rowId}.jpg`).catch(() => {}) : Promise.resolve()
       ])
-        .then(() => {
-          updateSyncHeaderStatus('ok', `已同步 ${nowTimeHm()}`);
-          checkRepoQuota();
+        .then(async () => {
+          await checkRepoQuota();
+          const overLimit = state.repoSizeKb != null && state.repoSizeKb >= REPO_WARN_THRESHOLD_KB;
+          setSyncStatus(overLimit ? 'warn' : 'synced', `已同步 ${nowTimeHm()}`);
         })
-        .catch(() => updateSyncHeaderStatus('err', '同步失敗'));
+        .catch(() => setSyncStatus('error', '同步失敗'));
     }
   }
 
-  function showReceiptPreview(dataUrl, metaText) {
-    const img = document.getElementById('receipt-preview-img');
-    const wrap = document.getElementById('receipt-preview-wrap');
-    const info = document.getElementById('receipt-size-info');
-    const dz = document.getElementById('scan-dropzone');
-    if (img) img.src = dataUrl;
-    if (info) info.textContent = metaText;
-    if (wrap) wrap.classList.remove('hidden');
-    if (dz) dz.classList.add('has-image');
-  }
+  /* ==================== 財政部對獎 Bottom Sheet ==================== */
+  async function openLotterySheet({ autoSync = false } = {}) {
+    const periods = generateRecentPeriods(12);
+    if (!periods.includes(state.selectedLotteryPeriod)) {
+      state.selectedLotteryPeriod = periods[0];
+    }
+    const period = state.selectedLotteryPeriod;
+    const roc5 = periodToRoc5(period);
+    const draw = state.lottery.periods[period] || null;
+    const months = periodToMonths(period);
 
-  async function handleReceiptFileSelected(file) {
-    if (!file) return;
-    const statusBox = document.getElementById('ai-receipt-status');
-    try {
-      const res = await compressAndScanImage(file, RECEIPT_MAX_EDGE, RECEIPT_QUALITY, true);
-      state.pendingReceiptDataUrl = res.dataUrl;
-      state.pendingQrResult = res.qrResult;
-      showReceiptPreview(res.dataUrl, `${res.width}×${res.height} · ~${res.approxKb} KB`);
+    const invRows = [];
+    for (const m of months) {
+      const mDoc = await loadMonthLocal(m);
+      mDoc.rows.forEach(r => {
+        if (r.invoiceNo && extractInvoice8Digits(r.invoiceNo)) invRows.push(r);
+      });
+    }
 
-      if (res.qrResult) {
-        document.getElementById('input-invoice-no').value = res.qrResult.invoiceNo;
-        document.getElementById('input-date').value = res.qrResult.date;
-        if (res.qrResult.amount > 0) document.getElementById('input-amount').value = res.qrResult.amount;
-        if (res.qrResult.buyerId) document.getElementById('input-buyer-id').value = res.qrResult.buyerId;
-        if (res.qrResult.sellerId) document.getElementById('input-seller-id').value = res.qrResult.sellerId;
+    let winCount = 0;
+    let totalPrize = 0;
+    const evaluated = invRows.map(r => {
+      const win = matchInvoicePrize(r.invoiceNo, draw);
+      if (win) { winCount++; totalPrize += win.prize; }
+      return { row: r, win };
+    });
+    evaluated.sort((a, b) => ((b.win && b.win.prize) || 0) - ((a.win && a.win.prize) || 0));
 
-        if (statusBox) {
-          statusBox.classList.remove('hidden', 'is-warn');
-          statusBox.textContent = `✅ QR Code 直讀成功！發票 ${res.qrResult.invoiceNo} · ${res.qrResult.date} · ${formatMoney(res.qrResult.amount)}${res.qrResult.buyerId ? ` · 統編 ${res.qrResult.buyerId}` : ''}。可點「Gemini AI 辨識帶入」補齊店名與分類！`;
+    const resultsHtml = !invRows.length
+      ? `<div class="empty">本期（${esc(months.join('、'))}）尚無含發票號碼的帳目</div>`
+      : evaluated.map(({ row: r, win }) => {
+        const stPill = !draw
+          ? '<span class="pill pill-neutral">未填開獎號</span>'
+          : (win
+            ? `<span class="pill pill-win">🏆 ${esc(win.name)} (${formatMoney(win.prize)})</span>`
+            : '<span class="pill pill-neutral">未中獎</span>');
+        const bookPill = r.bookType === 'external' ? '<span class="pill pill-external">外帳</span>' : '<span class="pill pill-internal">內帳</span>';
+        const ubnPill = r.buyerId ? `<span class="pill pill-ubn">統編 ${esc(r.buyerId)} · 執行業務可領獎</span>` : '';
+        const rowStyle = `${win ? 'background:#FDF7FF;' : ''}${r.hasReceipt ? '' : 'cursor:default;'}`;
+        return `
+          <div class="row" style="${rowStyle}" ${r.hasReceipt ? `data-action="view-lottery-photo" data-month="${esc(monthFromDate(r.date))}" data-id="${esc(r.id)}"` : ''}>
+            <div class="main">
+              <div class="m" style="margin-top:0;">
+                <span class="pill pill-inv">${esc(r.invoiceNo)}</span>
+                ${stPill}
+                ${bookPill}
+                ${ubnPill}
+              </div>
+              <div class="m">
+                <span class="date-txt">${esc(r.date)}</span>
+                <span>· ${esc(r.vendor || r.item || r.category)}</span>
+                <span>· 消費 ${formatMoney(r.amount)}</span>
+              </div>
+            </div>
+            ${r.hasReceipt ? '<span class="pill pill-neutral"><span class="material-symbols-outlined" style="font-size:15px;">photo_camera</span>查圖</span>' : ''}
+          </div>`;
+      }).join('');
+
+    const bodyHtml = `
+      <div class="notice-box">
+        💡 <strong>執行業務領獎規則：</strong>所有含發票號碼之紀錄（包含已打統編之執行業務發票）皆<strong>完整納入對獎與獎金計算</strong>；含買方統編時僅加上參考標記。
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">confirmation_number</span><span>開獎期別與號碼</span></h3>
+          <a href="https://www.etax.nat.gov.tw/etw-main/ETW183W2_${esc(roc5)}/" target="_blank" rel="noopener noreferrer" class="btn small">
+            <span>前往財政部開獎頁 ↗</span>
+          </a>
+        </div>
+
+        <label class="f">
+          <span>選擇雙月期別（單數月 25 日開獎）</span>
+          <select id="lottery-period-select" class="mono">
+            ${periods.map(p => `<option value="${esc(p)}" ${p === period ? 'selected' : ''}>${esc(periodDisplayLabel(p))}</option>`).join('')}
+          </select>
+        </label>
+
+        <!-- AI 貼文字 / 傳截圖快速填號 -->
+        <div style="background:var(--bg-subtle);border:1px solid var(--line-default);border-radius:12px;padding:10px 12px;margin-bottom:12px;">
+          <label class="f" style="margin-bottom:8px;">
+            <span>✨ AI 快速填號（貼上開獎新聞文字，或上傳截圖）</span>
+            <textarea id="lottery-ai-text" rows="2" placeholder="直接從財政部網站或新聞複製開獎文字貼在這裡..."></textarea>
+          </label>
+          <div class="btns">
+            <button type="button" class="btn small teal" data-action="lottery-ai-text">
+              <span class="material-symbols-outlined">auto_awesome</span><span>AI 解析文字</span>
+            </button>
+            <button type="button" class="btn small" data-action="lottery-ai-img">
+              <span class="material-symbols-outlined">image_search</span><span>上傳截圖解析</span>
+            </button>
+          </div>
+          <div id="lottery-ai-status" class="notice-box" style="display:none;margin-top:8px;margin-bottom:0;"></div>
+        </div>
+
+        <div class="grid2">
+          <label class="f"><span>特別獎 (1,000萬 · 8碼)</span><input type="text" id="lot-special" class="mono" maxlength="8" inputmode="numeric" value="${esc(draw ? (draw.special || '') : '')}" placeholder="8位數字" /></label>
+          <label class="f"><span>特獎 (200萬 · 8碼)</span><input type="text" id="lot-grand" class="mono" maxlength="8" inputmode="numeric" value="${esc(draw ? (draw.grand || '') : '')}" placeholder="8位數字" /></label>
+          <label class="f"><span>頭獎 1 (20萬 · 8碼)</span><input type="text" id="lot-first-1" class="mono" maxlength="8" inputmode="numeric" value="${esc(draw && draw.first[0] ? draw.first[0] : '')}" placeholder="8位數字" /></label>
+          <label class="f"><span>頭獎 2 (20萬 · 8碼)</span><input type="text" id="lot-first-2" class="mono" maxlength="8" inputmode="numeric" value="${esc(draw && draw.first[1] ? draw.first[1] : '')}" placeholder="8位數字" /></label>
+        </div>
+        <label class="f"><span>頭獎 3 (20萬 · 8碼)</span><input type="text" id="lot-first-3" class="mono" maxlength="8" inputmode="numeric" value="${esc(draw && draw.first[2] ? draw.first[2] : '')}" placeholder="8位數字" /></label>
+
+        <div class="btns">
+          <button type="button" class="btn pri" data-action="lottery-save">
+            <span class="material-symbols-outlined">check_circle</span><span>儲存號碼並立即對獎</span>
+          </button>
+          <button type="button" class="btn small" data-action="copy-action-yml">
+            <span class="material-symbols-outlined">content_copy</span><span>複製自動抓號 YAML</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">emoji_events</span><span>${esc(periodDisplayLabel(period))} 對獎結果</span></h3>
+          <button type="button" class="btn small" data-action="lottery-refresh"><span class="material-symbols-outlined">refresh</span><span>同步重算</span></button>
+        </div>
+        <div class="lottery-summary">
+          <div class="lottery-stat"><span>本期發票張數</span><strong>${invRows.length}</strong></div>
+          <div class="lottery-stat"><span>中獎張數</span><strong style="color:var(--color-win);">${winCount}</strong></div>
+          <div class="lottery-stat"><span>預估獎金</span><strong style="color:var(--color-income);">${formatMoney(totalPrize)}</strong></div>
+        </div>
+        ${resultsHtml}
+      </div>`;
+
+    openSheet('lottery', '財政部統一發票對獎', bodyHtml, [
+      { label: '關閉', fn: closeSheet }
+    ]);
+
+    if (autoSync && getLedgerToken() && hasValidRepoConfig()) {
+      Promise.all([
+        syncLotteryStore().catch(() => {}),
+        ...months.map(m => syncMonth(m).catch(() => {}))
+      ]).then(() => {
+        if (state.activeSheetName === 'lottery' && state.selectedLotteryPeriod === period && !isEditingLotteryInputs()) {
+          openLotterySheet({ autoSync: false });
         }
-        showToast('已直讀電子發票 QR Code！');
-      } else {
-        if (statusBox) {
-          statusBox.classList.remove('hidden', 'is-warn');
-          statusBox.textContent = '📷 照片已壓縮至 1600px (品質 0.8)。未偵測到電子發票 QR Code，可點擊「Gemini AI 辨識帶入」直接辨識收據文字！';
-        }
-      }
-    } catch (err) {
-      showToast(`照片處理失敗：${err.message}`, true);
+      });
     }
   }
 
-  async function openPhotoModal(month, rowId) {
-    const doc = await loadMonthLocal(month);
-    const row = doc.rows.find(r => r.id === rowId);
-    if (!row) return;
+  async function saveLotteryNumbers() {
+    const read8 = id => {
+      const el = $(id);
+      return el ? el.value.replace(/\D/g, '') : '';
+    };
+    const special = read8('#lot-special');
+    const grand = read8('#lot-grand');
+    const rawFirsts = [read8('#lot-first-1'), read8('#lot-first-2'), read8('#lot-first-3')];
+    if (rawFirsts.some(s => s && s.length !== 8)) {
+      return showToast('頭獎號碼每組均須為完整的 8 位數字（未填請留空）', true);
+    }
+    if ((special && special.length !== 8) || (grand && grand.length !== 8)) {
+      return showToast('特別獎與特獎必須為完整的 8 位數字', true);
+    }
+    const first = rawFirsts.filter(s => s.length === 8);
+    if (!special && !grand && first.length === 0) {
+      return showToast('請至少輸入一組 8 碼開獎號碼', true);
+    }
 
-    const reqSeq = ++state.photoModalReqSeq;
-    const modal = document.getElementById('photo-modal');
-    const title = document.getElementById('photo-modal-title');
-    const img = document.getElementById('photo-modal-img');
-    const loading = document.getElementById('photo-modal-loading');
+    const period = state.selectedLotteryPeriod;
+    state.lottery.periods[period] = {
+      period,
+      rocPeriod: periodToRoc5(period),
+      special,
+      grand,
+      first,
+      updatedAt: Date.now()
+    };
+    state.lottery.updated = Date.now();
+    await idbPut('meta', { key: 'lottery', value: state.lottery });
+    await openLotterySheet();
+    showToast('已儲存本期開獎號碼並完成對獎！');
 
-    title.textContent = `憑證照片 — ${row.date} ${row.item || row.vendor}`;
-    img.src = '';
-    img.style.display = 'none';
-    loading.textContent = '正在從私有 Repo 下載憑證原圖...';
-    loading.style.display = 'block';
-    modal.classList.remove('hidden');
-
-    const dataUrl = await fetchReceiptImage(row);
-    // 若使用者已點開另一張圖或關閉燈箱，放棄過期的非同步結果
-    if (reqSeq !== state.photoModalReqSeq || modal.classList.contains('hidden')) return;
-    loading.style.display = 'none';
-    if (dataUrl) {
-      img.src = dataUrl;
-      img.style.display = 'inline-block';
-    } else {
-      loading.textContent = '找不到此筆憑證照片（請確認已設定 github_sync_token / github_ledger_token 並同步）';
-      loading.style.display = 'block';
+    if (getLedgerToken() && hasValidRepoConfig()) {
+      syncLotteryStore().catch(() => {});
     }
   }
 
-  /* ==================== 分類與帳戶編修 ==================== */
+  /* ==================== 分類與帳戶編修 Bottom Sheet ==================== */
   async function persistConfigAndSync() {
     state.config.updated = Date.now();
     await idbPut('meta', { key: 'config', value: state.config });
-    renderAllViews();
+    await render();
+    if (state.activeSheetName === 'categories') openCategorySheet();
     if (getLedgerToken() && hasValidRepoConfig()) {
       syncConfig().catch(() => {});
     }
+  }
+
+  function openCategorySheet({ returnTo = state.categoryReturnTo } = {}) {
+    state.categoryReturnTo = returnTo || '';
+    const list = state.manageCatType === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
+    const finishCatSheet = () => {
+      if (state.categoryReturnTo === 'manual' && state.manualEdit) {
+        state.categoryReturnTo = '';
+        drawManualEditSheet();
+      } else {
+        closeSheet();
+      }
+    };
+    const bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">label</span><span>分類標籤（跨裝置同步）</span></h3>
+          <div class="book-pills">
+            <button type="button" class="${state.manageCatType === 'expense' ? 'on' : ''}" data-action="cat-type-switch" data-type="expense">支出分類</button>
+            <button type="button" class="${state.manageCatType === 'income' ? 'on' : ''}" data-action="cat-type-switch" data-type="income">收入分類</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input type="text" id="new-category-input" class="search-input" style="padding-left:14px;" placeholder="輸入新分類名稱，例如：差旅費" maxlength="30" />
+          <button type="button" class="btn pri" data-action="cat-add">新增</button>
+        </div>
+        <div class="cat-manage-list">
+          ${list.map((cat, idx) => `
+            <div class="cat-manage-item">
+              ${catPillHtml(cat)}
+              <div class="btns" style="gap:4px;">
+                <button type="button" class="btn small" data-action="cat-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" class="btn small" data-action="cat-down" data-idx="${idx}" ${idx === list.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" class="btn small" data-action="cat-rename" data-idx="${idx}">改名</button>
+                <button type="button" class="btn small danger" data-action="cat-del" data-idx="${idx}" ${list.length <= 1 ? 'disabled' : ''}>刪除</button>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">credit_card</span><span>付款／入帳帳戶</span></h3>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input type="text" id="new-account-input" class="search-input" style="padding-left:14px;" placeholder="新增帳戶，例如：玉山信用卡、Line Pay" maxlength="30" />
+          <button type="button" class="btn" data-action="acc-add">新增</button>
+        </div>
+        <div class="chip-group">
+          ${state.config.accounts.map((acc, idx) => `
+            <span class="pill pill-neutral" style="padding:5px 11px;font-size:13px;">
+              ${esc(acc)}
+              ${state.config.accounts.length > 1 ? `<button type="button" data-action="acc-del" data-idx="${idx}" style="border:0;background:transparent;color:var(--color-expense);font-weight:700;padding:0 0 0 4px;" aria-label="刪除帳戶">×</button>` : ''}
+            </span>`).join('')}
+        </div>
+      </div>`;
+
+    openSheet('categories', '分類與帳戶編修', bodyHtml, [
+      { label: state.categoryReturnTo === 'manual' ? '完成並返回編輯' : '完成', cls: 'pri', fn: finishCatSheet }
+    ], { keepManualEdit: state.categoryReturnTo === 'manual', onClose: finishCatSheet });
   }
 
   async function handleCategoryAction(action, idx) {
@@ -2155,20 +2956,13 @@
       const oldName = arr[idx];
       const nextName = (window.prompt('請輸入新的分類名稱：', oldName) || '').trim().slice(0, 30);
       if (!nextName || nextName === oldName) return;
-      if (arr.includes(nextName)) {
-        showToast('已有相同名稱的分類', true);
-        return;
-      }
+      if (arr.includes(nextName)) return showToast('已有相同名稱的分類', true);
       arr[idx] = nextName;
       if (window.confirm(`是否一併將本月（${state.currentMonth}）原本分類為「${oldName}」的帳目更新為「${nextName}」？`)) {
         const doc = await loadMonthLocal(state.currentMonth);
         let changed = false;
         doc.rows.forEach(r => {
-          if (r.category === oldName) {
-            r.category = nextName;
-            r.updatedAt = Date.now();
-            changed = true;
-          }
+          if (r.category === oldName) { r.category = nextName; r.updatedAt = Date.now(); changed = true; }
         });
         if (changed) {
           doc.updated = Date.now();
@@ -2181,11 +2975,110 @@
     } else if (action === 'cat-del') {
       if (arr.length <= 1) return;
       const target = arr[idx];
-      if (!window.confirm(`確定要刪除分類「${target}」嗎？（既有歷史紀錄的文字仍會保留）`)) return;
+      if (!window.confirm(`確定要刪除分類「${target}」嗎？（既有歷史紀錄文字仍會保留）`)) return;
       arr.splice(idx, 1);
       await persistConfigAndSync();
       showToast(`已刪除分類「${target}」`);
     }
+  }
+
+  /* ==================== 雲端同步與備份設定 Bottom Sheet ==================== */
+  function renderSettingsVaultNoticeHtml() {
+    const hasGemini = Boolean(getGeminiKey());
+    const tokenSrc = getLedgerTokenSource();
+    const tokenHtml = tokenSrc === VAULT_LEDGER_TOKEN
+      ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定（專屬 github_ledger_token）</span>'
+      : (tokenSrc === VAULT_SYNC_TOKEN
+        ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定（自動沿用 github_sync_token）</span>'
+        : '<span style="color:var(--color-expense);font-weight:700;">❌ 尚未設定</span>');
+    return `
+      <div><strong>🔑 首頁 BYOK 金鑰保險箱連動狀態：</strong></div>
+      <div>• GitHub 同步 Token：${tokenHtml}</div>
+      <div>• <code>gemini_api_key</code>：${hasGemini ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定</span>' : '<span style="color:var(--color-warn);font-weight:700;">⚠️ 尚未設定（仍可手動與 QR 掃描）</span>'}</div>
+      <div style="margin-top:8px;">
+        <a href="../" class="btn small">前往首頁金鑰保險箱管理 ↗</a>
+      </div>`;
+  }
+
+  function renderSettingsQuotaHtml() {
+    const mb = state.repoSizeKb != null ? (state.repoSizeKb / 1024) : null;
+    const pct = state.repoSizeKb != null ? Math.min(100, Math.round((state.repoSizeKb / REPO_WARN_THRESHOLD_KB) * 100)) : 0;
+    const barCls = state.repoSizeKb != null && state.repoSizeKb >= REPO_WARN_THRESHOLD_KB ? 'is-danger' : (pct >= 80 ? 'is-warn' : '');
+    return `
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;gap:8px;flex-wrap:wrap;">
+        <span>私有 Repo 使用空間（超過 500 MB 自動提醒開新 Repo）</span>
+        <span style="font-family:var(--font-mono);">${mb != null ? `${mb.toFixed(1)} MB / 500 MB (${pct}%)` : '尚未偵測'}</span>
+      </div>
+      <div class="quota-bar-track"><div class="quota-bar-fill ${barCls}" style="width:${pct}%"></div></div>
+      <div class="muted" style="font-size:11.5px;">憑證照片壓縮為長邊 <code>1600px</code>、JPEG <code>0.8</code>，獨立存放於 <code>ledger/YYYY/receipts/</code> 不影響月帳 JSON 速度。</div>`;
+  }
+
+  // 僅局部更新設定抽屜中的金鑰狀態與容量條，絕不覆蓋使用者正在編輯中的表單輸入框
+  function refreshSettingsSheetDynamicParts() {
+    const noticeEl = $('#settings-vault-notice');
+    if (noticeEl) noticeEl.innerHTML = renderSettingsVaultNoticeHtml();
+    const quotaEl = $('#settings-quota-meter');
+    if (quotaEl) quotaEl.innerHTML = renderSettingsQuotaHtml();
+  }
+
+  function openSyncSettingsSheet() {
+    const bodyHtml = `
+      <div id="settings-vault-notice" class="notice-box">
+        ${renderSettingsVaultNoticeHtml()}
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">cloud_done</span><span>私有 Repo 同步設定</span></h3>
+        </div>
+        <div class="grid2">
+          <label class="f"><span>GitHub Owner</span><input type="text" id="cfg-owner" class="mono" value="${esc(state.syncSettings.owner)}" /></label>
+          <label class="f"><span>Private Repo 名稱</span><input type="text" id="cfg-repo" class="mono" value="${esc(state.syncSettings.repo)}" /></label>
+          <label class="f"><span>Branch 分支</span><input type="text" id="cfg-branch" class="mono" value="${esc(state.syncSettings.branch)}" /></label>
+          <label class="f"><span>記帳預設帳別</span>
+            <select id="cfg-default-book">
+              <option value="internal" ${state.syncSettings.defaultBook === 'internal' ? 'selected' : ''}>預設：內帳</option>
+              <option value="external" ${state.syncSettings.defaultBook === 'external' ? 'selected' : ''}>預設：外帳</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="settings-quota-meter" class="quota-meter">
+          ${renderSettingsQuotaHtml()}
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-hd">
+          <h3><span class="material-symbols-outlined">backup</span><span>本機 JSON 完整備份／還原</span></h3>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn small" data-action="backup-json"><span class="material-symbols-outlined">file_download</span><span>下載本機 JSON 備份</span></button>
+          <button type="button" class="btn small" data-action="restore-json"><span class="material-symbols-outlined">file_upload</span><span>匯入 JSON 還原</span></button>
+        </div>
+      </div>`;
+
+    openSheet('settings', '雲端同步與容量監控', bodyHtml, [
+      { label: '關閉', fn: closeSheet },
+      { label: '儲存並連線測試', icon: 'cloud_sync', cls: 'pri', fn: saveSyncSettings }
+    ]);
+  }
+
+  async function saveSyncSettings() {
+    const owner = ($('#cfg-owner')?.value || '').trim();
+    const repo = ($('#cfg-repo')?.value || '').trim();
+    const branch = ($('#cfg-branch')?.value || '').trim() || 'main';
+    const defaultBook = ($('#cfg-default-book')?.value === 'external') ? 'external' : 'internal';
+
+    if (!isValidGithubSegment(owner) || !isValidGithubSegment(repo) || !isValidBranch(branch)) {
+      return showToast('Owner、Repo 或 Branch 格式無效，僅允許英數字、底線、連字號與點', true);
+    }
+
+    state.syncSettings = { owner, repo, branch, defaultBook };
+    state.repoSizeKb = null;
+    await idbPut('meta', { key: 'syncSettings', value: state.syncSettings });
+    showToast('已儲存同步設定，開始連線測試...');
+    await syncAllNow();
   }
 
   /* ==================== 本機 JSON 備份與還原 ==================== */
@@ -2235,338 +3128,419 @@
           }
         }
       }
-      renderAllViews();
+      await render();
       showToast('已成功匯入並合併本機 JSON 備份！');
     } catch (err) {
       showToast(`還原失敗：${err.message}`, true);
     }
   }
 
-  /* ==================== 事件綁定（零 inline onclick） ==================== */
+  /* ==================== 全域頂層事件委派（零 inline onclick） ==================== */
   function bindEvents() {
-    // 分頁切換（桌面 + 手機底部）
-    document.querySelectorAll('.nav-tab-btn, .mobile-nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-
-    document.getElementById('quota-goto-settings-btn').addEventListener('click', () => switchTab('settings'));
-    document.getElementById('goto-cat-manage-btn').addEventListener('click', () => switchTab('settings'));
-    document.getElementById('sync-now-btn').addEventListener('click', () => syncAllNow());
-    document.getElementById('quick-export-btn').addEventListener('click', () => exportCurrentMonthExcel());
-    document.getElementById('export-excel-btn').addEventListener('click', () => exportCurrentMonthExcel());
-
-    // 收支與內外帳切換
-    document.getElementById('type-seg').addEventListener('click', ev => {
-      const btn = ev.target.closest('.seg-btn');
-      if (!btn || !btn.dataset.type) return;
-      state.entryType = btn.dataset.type;
-      renderEntryTypeAndBook();
-      renderEntryCategoryChips();
-    });
-    document.getElementById('book-seg').addEventListener('click', ev => {
-      const btn = ev.target.closest('.seg-btn');
-      if (!btn || !btn.dataset.book) return;
-      state.entryBook = btn.dataset.book;
-      renderEntryTypeAndBook();
-    });
-
-    // 分類膠囊點擊
-    document.getElementById('entry-category-chips').addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-action="pick-entry-cat"]');
-      if (!btn) return;
-      state.entryCategory = btn.dataset.cat;
-      // 貼心提示：選到「公-」開頭分類可自動幫切換外帳（使用者仍可隨時點回內帳）
-      if (state.entryCategory.startsWith('公-') && !state.editingRowId) {
-        state.entryBook = 'external';
-        renderEntryTypeAndBook();
-      }
-      renderEntryCategoryChips();
-    });
-
-    // 記帳表單提交與重置
-    document.getElementById('ledger-form').addEventListener('submit', handleSaveEntry);
-    document.getElementById('reset-entry-btn').addEventListener('click', resetEntryForm);
-    document.getElementById('cancel-edit-btn').addEventListener('click', resetEntryForm);
-
-    // 拍照／選圖與 AI 辨識
-    document.getElementById('btn-take-photo').addEventListener('click', () => document.getElementById('receipt-cam-input').click());
-    document.getElementById('btn-pick-photo').addEventListener('click', () => document.getElementById('receipt-file-input').click());
-    document.getElementById('receipt-cam-input').addEventListener('change', ev => handleReceiptFileSelected(ev.target.files[0]));
-    document.getElementById('receipt-file-input').addEventListener('change', ev => handleReceiptFileSelected(ev.target.files[0]));
-    document.getElementById('btn-run-ai-receipt').addEventListener('click', runGeminiReceiptRecognition);
-    document.getElementById('btn-clear-receipt').addEventListener('click', () => {
-      state.pendingReceiptDataUrl = '';
-      state.pendingReceiptPath = '';
-      state.pendingQrResult = null;
-      document.getElementById('receipt-preview-wrap').classList.add('hidden');
-      document.getElementById('scan-dropzone').classList.remove('has-image');
-      document.getElementById('ai-receipt-status').classList.add('hidden');
-      document.getElementById('receipt-cam-input').value = '';
-      document.getElementById('receipt-file-input').value = '';
-    });
-    document.getElementById('receipt-preview-img').addEventListener('click', () => {
-      if (!safeDataUrl(state.pendingReceiptDataUrl)) return;
-      const modal = document.getElementById('photo-modal');
-      document.getElementById('photo-modal-title').textContent = '目前附加憑證預覽（1600px · Q0.8）';
-      document.getElementById('photo-modal-loading').style.display = 'none';
-      const img = document.getElementById('photo-modal-img');
-      img.src = state.pendingReceiptDataUrl;
-      img.style.display = 'inline-block';
-      modal.classList.remove('hidden');
-    });
-
-    // Gemini 模型選擇記憶
-    const modelSel = document.getElementById('entry-gemini-model');
+    // 頂部 Gemini 模型記憶
+    const modelSel = $('#model-select');
     if (modelSel) {
-      const savedModel = localStorage.getItem(MODEL_STORAGE_KEY);
+      const savedModel = safeLocalGet(MODEL_STORAGE_KEY);
       if (savedModel && Array.from(modelSel.options).some(o => o.value === savedModel)) {
         modelSel.value = savedModel;
       }
       modelSel.addEventListener('change', () => {
-        localStorage.setItem(MODEL_STORAGE_KEY, modelSel.value);
+        safeLocalSet(MODEL_STORAGE_KEY, modelSel.value);
       });
     }
 
-    // 月份切換與明細篩選
-    document.getElementById('prev-month-btn').addEventListener('click', async () => {
-      state.currentMonth = shiftMonth(state.currentMonth, -1);
-      await renderRecordsTab();
-      if (getLedgerToken() && hasValidRepoConfig()) {
-        syncMonth(state.currentMonth).then(() => renderRecordsTab()).catch(() => {});
-      }
-    });
-    document.getElementById('next-month-btn').addEventListener('click', async () => {
-      state.currentMonth = shiftMonth(state.currentMonth, 1);
-      await renderRecordsTab();
-      if (getLedgerToken() && hasValidRepoConfig()) {
-        syncMonth(state.currentMonth).then(() => renderRecordsTab()).catch(() => {});
-      }
-    });
-    document.getElementById('book-filter-pills').addEventListener('click', ev => {
-      const btn = ev.target.closest('.filter-pill');
-      if (!btn || !btn.dataset.bookFilter) return;
-      state.bookFilter = btn.dataset.bookFilter;
-      renderRecordsTab();
-    });
-    document.getElementById('search-ledger-input').addEventListener('input', ev => {
-      state.searchQuery = ev.target.value;
-      renderRecordsTab();
-    });
-    document.getElementById('filter-category-select').addEventListener('change', ev => {
-      state.categoryFilter = ev.target.value;
-      renderRecordsTab();
-    });
-    document.getElementById('filter-account-select').addEventListener('change', ev => {
-      state.accountFilter = ev.target.value;
-      renderRecordsTab();
-    });
-    document.getElementById('clear-cat-filter-btn').addEventListener('click', () => {
-      state.categoryFilter = '';
-      renderRecordsTab();
-    });
-    document.getElementById('category-bars').addEventListener('click', ev => {
-      const item = ev.target.closest('[data-action="filter-by-cat"]');
-      if (!item) return;
-      state.categoryFilter = state.categoryFilter === item.dataset.cat ? '' : item.dataset.cat;
-      renderRecordsTab();
-    });
-
-    // 明細列事件委派（檢視圖、編輯、刪除）
-    document.getElementById('ledger-list').addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-action]');
-      if (!btn) return;
-      const action = btn.dataset.action;
-      const id = btn.dataset.id;
-      if (action === 'view-photo') openPhotoModal(state.currentMonth, id);
-      if (action === 'edit-row') startEditRow(id);
-      if (action === 'delete-row') deleteRowById(id);
-    });
-
-    // 財政部對獎分頁事件
-    document.getElementById('lottery-period-select').addEventListener('change', async ev => {
-      state.selectedLotteryPeriod = ev.target.value;
-      await renderLotteryTab();
-      // 若有連線，背景拉取該期兩個月份確保跨裝置資料齊全
-      if (getLedgerToken() && hasValidRepoConfig()) {
-        const ms = periodToMonths(state.selectedLotteryPeriod);
-        Promise.all(ms.map(m => syncMonth(m))).then(() => renderLotteryTab()).catch(() => {});
-      }
-    });
-    document.getElementById('btn-refresh-lottery-check').addEventListener('click', async () => {
-      if (getLedgerToken() && hasValidRepoConfig()) {
-        const ms = periodToMonths(state.selectedLotteryPeriod);
-        await syncLotteryStore().catch(() => {});
-        await Promise.all(ms.map(m => syncMonth(m).catch(() => {})));
-      }
-      await renderLotteryTab();
-      showToast('已重新比對本期發票！');
-    });
-    document.getElementById('btn-ai-parse-lottery-text').addEventListener('click', () => {
-      const txt = document.getElementById('lottery-ai-text').value.trim();
-      if (!txt) {
-        showToast('請先貼上財政部開獎文字', true);
+    // 主畫面事件委派
+    $('#app').addEventListener('click', async ev => {
+      // 優先攔截點擊明細左側縮圖看原圖，避免觸發整列編輯
+      const photoEl = ev.target.closest('[data-action="view-row-photo"]');
+      if (photoEl) {
+        ev.stopPropagation();
+        openLightboxForRow(state.currentMonth, photoEl.dataset.id);
         return;
       }
-      parseLotteryWithGemini(txt, '');
+      const target = ev.target.closest('[data-action]');
+      if (!target) return;
+      const act = target.dataset.action;
+
+      switch (act) {
+        case 'prev-month': {
+          const targetMonth = shiftMonth(state.currentMonth, -1);
+          state.currentMonth = targetMonth;
+          await render();
+          if (getLedgerToken() && hasValidRepoConfig()) {
+            syncMonth(targetMonth).then(() => {
+              if (state.currentMonth === targetMonth) safeRenderMain();
+            }).catch(() => {});
+          }
+          break;
+        }
+        case 'next-month': {
+          const targetMonth = shiftMonth(state.currentMonth, 1);
+          state.currentMonth = targetMonth;
+          await render();
+          if (getLedgerToken() && hasValidRepoConfig()) {
+            syncMonth(targetMonth).then(() => {
+              if (state.currentMonth === targetMonth) safeRenderMain();
+            }).catch(() => {});
+          }
+          break;
+        }
+        case 'set-book-filter':
+          state.bookFilter = target.dataset.book || 'all';
+          await render();
+          break;
+        case 'set-cat-filter':
+          state.categoryFilter = target.dataset.cat || '';
+          await render();
+          break;
+        case 'toggle-cat-filter': {
+          const cat = target.dataset.cat || '';
+          state.categoryFilter = state.categoryFilter === cat ? '' : cat;
+          await render();
+          break;
+        }
+        case 'sync-now':
+          syncAllNow();
+          break;
+        case 'open-capture':
+          openCaptureSheet();
+          break;
+        case 'open-manual-add':
+          openManualEditSheet(null);
+          break;
+        case 'edit-row':
+          openManualEditSheet(target.dataset.id);
+          break;
+        case 'export-excel':
+          exportCurrentMonthExcel();
+          break;
+        case 'toggle-export-photos':
+          state.exportIncludePhotos = !state.exportIncludePhotos;
+          safeLocalSet(EXPORT_PHOTOS_KEY, state.exportIncludePhotos ? '1' : '0');
+          await render();
+          break;
+        case 'open-lottery':
+          openLotterySheet({ autoSync: true });
+          break;
+        case 'open-categories':
+          if (state.activeSheetName === 'manual' && state.manualEdit) {
+            syncManualInputsToState();
+            openCategorySheet({ returnTo: 'manual' });
+          } else {
+            openCategorySheet({ returnTo: '' });
+          }
+          break;
+        case 'open-sync-settings':
+          openSyncSettingsSheet();
+          break;
+      }
     });
-    document.getElementById('btn-ai-parse-lottery-img').addEventListener('click', () => {
-      document.getElementById('lottery-screenshot-input').click();
+
+    // 主畫面搜尋欄（只局部刷新清單，絕不打斷輸入焦點與中文組字）
+    $('#app').addEventListener('input', ev => {
+      if (ev.target && ev.target.id === 'main-search-input') {
+        state.searchQuery = ev.target.value;
+        renderListOnly();
+      }
     });
-    document.getElementById('lottery-screenshot-input').addEventListener('change', async ev => {
-      const file = ev.target.files[0];
-      if (!file) return;
+
+    // Bottom Sheet 抽屜統一事件委派
+    $('#sheetRoot').addEventListener('click', async ev => {
+      const sheetEl = $('#sheet');
+      if (ev.target === sheetEl && !state.activeSheetOpts.modal) {
+        closeSheet();
+        return;
+      }
+      const target = ev.target.closest('[data-action]');
+      if (!target) return;
+      const act = target.dataset.action;
+
+      switch (act) {
+        case 'close-sheet':
+          if (typeof state.activeSheetOpts.onClose === 'function') state.activeSheetOpts.onClose();
+          else closeSheet();
+          break;
+        case 'sheet-action': {
+          const fnObj = state.activeSheetActions[Number(target.dataset.idx)];
+          if (fnObj && typeof fnObj.fn === 'function') fnObj.fn();
+          break;
+        }
+        // 批次相片盤
+        case 'trigger-cam':
+          $('#camInput').click();
+          break;
+        case 'trigger-lib':
+          $('#libInput').click();
+          break;
+        case 'remove-tray': {
+          const idx = Number(target.dataset.idx);
+          if (Number.isInteger(idx) && idx >= 0 && idx < state.tray.length) {
+            state.tray.splice(idx, 1);
+            drawCaptureSheet();
+          }
+          break;
+        }
+        // 批次辨識核對卡
+        case 'view-review-img': {
+          const c = state.reviewCards.find(x => x.id === target.dataset.id);
+          if (c) openLightbox(c.fullDataUrl, `照片 ${c.photoIdx} 憑證原圖`);
+          break;
+        }
+        case 'drop-review-card': {
+          syncReviewCardInputs();
+          const id = target.dataset.id;
+          state.reviewCards = state.reviewCards.filter(x => x.id !== id);
+          if (!state.reviewCards.length) { closeSheet(); return; }
+          const cardEl = document.querySelector(`.rcard[data-card-id="${CSS.escape(id)}"]`);
+          if (cardEl) { cardEl.remove(); updateReviewChrome(); }
+          else drawReviewSheet();
+          break;
+        }
+        case 'rcard-seg': {
+          syncReviewCardInputs();
+          const c = state.reviewCards.find(x => x.id === target.dataset.id);
+          if (!c || !c.data) break;
+          c.data[target.dataset.field] = target.dataset.val;
+          if (target.dataset.field === 'type') {
+            const list = c.data.type === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
+            if (!list.includes(c.data.category)) c.data.category = list[0] || '其他';
+          }
+          replaceReviewCardDom(c.id, [c]);
+          break;
+        }
+        // 手動新增 / 單筆編輯抽屜
+        case 'manual-seg': {
+          if (!state.manualEdit) break;
+          syncManualInputsToState();
+          state.manualEdit[target.dataset.field] = target.dataset.val;
+          drawManualEditSheet();
+          break;
+        }
+        case 'manual-pick-cat': {
+          if (!state.manualEdit) break;
+          syncManualInputsToState();
+          state.manualEdit.category = target.dataset.cat;
+          if (state.manualEdit.category.startsWith('公-') && !state.manualEdit.isEdit) {
+            state.manualEdit.bookType = 'external';
+          }
+          drawManualEditSheet();
+          break;
+        }
+        case 'manual-cam':
+          $('#singleReceiptCamInput').click();
+          break;
+        case 'manual-lib':
+          $('#singleReceiptLibInput').click();
+          break;
+        case 'manual-clear-photo':
+          if (!state.manualEdit) break;
+          syncManualInputsToState();
+          state.manualEdit.fullDataUrl = '';
+          state.manualEdit.thumbDataUrl = '';
+          state.manualEdit.receiptPath = '';
+          state.manualEdit.hasReceipt = false;
+          state.manualEdit.qrResult = null;
+          drawManualEditSheet();
+          break;
+        case 'manual-view-photo':
+          if (!state.manualEdit) break;
+          if (safeDataUrl(state.manualEdit.fullDataUrl)) {
+            openLightbox(state.manualEdit.fullDataUrl, '憑證原圖（1600px · Q0.8）');
+          } else if (state.manualEdit.rowId) {
+            openLightboxForRow(state.manualEdit.originalMonth || state.currentMonth, state.manualEdit.rowId);
+          }
+          break;
+        case 'manual-run-ai':
+          runAiOnManualSheet();
+          break;
+        case 'open-categories':
+          if (state.activeSheetName === 'manual' && state.manualEdit) {
+            syncManualInputsToState();
+            openCategorySheet({ returnTo: 'manual' });
+          } else {
+            openCategorySheet({ returnTo: '' });
+          }
+          break;
+        // 財政部對獎抽屜
+        case 'lottery-ai-text': {
+          const txt = ($('#lottery-ai-text')?.value || '').trim();
+          if (!txt) return showToast('請先貼上財政部開獎文字', true);
+          parseLotteryWithGemini(txt, '');
+          break;
+        }
+        case 'lottery-ai-img':
+          $('#lotteryImgInput').click();
+          break;
+        case 'lottery-save':
+          saveLotteryNumbers();
+          break;
+        case 'lottery-refresh':
+          await openLotterySheet({ autoSync: true });
+          showToast('已同步並重新比對本期發票！');
+          break;
+        case 'view-lottery-photo':
+          openLightboxForRow(target.dataset.month, target.dataset.id);
+          break;
+        case 'copy-action-yml':
+          try {
+            const res = await fetch('./github-action-template/fetch-invoice-lottery.yml');
+            if (!res.ok) throw new Error('無法讀取範本檔案');
+            await navigator.clipboard.writeText(await res.text());
+            showToast('已複製 fetch-invoice-lottery.yml 到剪貼簿！');
+          } catch (err) {
+            showToast(`複製失敗：${err.message}`, true);
+          }
+          break;
+        // 分類與帳戶管理抽屜
+        case 'cat-type-switch':
+          state.manageCatType = target.dataset.type === 'income' ? 'income' : 'expense';
+          openCategorySheet();
+          break;
+        case 'cat-add': {
+          const inp = $('#new-category-input');
+          const val = (inp?.value || '').trim().slice(0, 30);
+          if (!val) return;
+          const key = state.manageCatType === 'income' ? 'incomeCategories' : 'expenseCategories';
+          if (state.config[key].includes(val)) return showToast('該分類名稱已存在', true);
+          state.config[key].push(val);
+          await persistConfigAndSync();
+          showToast(`已新增分類「${val}」`);
+          break;
+        }
+        case 'cat-up':
+        case 'cat-down':
+        case 'cat-rename':
+        case 'cat-del':
+          handleCategoryAction(act, Number(target.dataset.idx));
+          break;
+        case 'acc-add': {
+          const inp = $('#new-account-input');
+          const val = (inp?.value || '').trim().slice(0, 30);
+          if (!val) return;
+          if (state.config.accounts.includes(val)) return showToast('該帳戶名稱已存在', true);
+          state.config.accounts.push(val);
+          await persistConfigAndSync();
+          showToast(`已新增帳戶「${val}」`);
+          break;
+        }
+        case 'acc-del': {
+          const idx = Number(target.dataset.idx);
+          if (state.config.accounts.length <= 1) return;
+          state.config.accounts.splice(idx, 1);
+          await persistConfigAndSync();
+          showToast('已刪除該帳戶');
+          break;
+        }
+        // 本機備份與還原
+        case 'backup-json':
+          downloadLocalJsonBackup();
+          break;
+        case 'restore-json':
+          $('#restoreJsonInput').click();
+          break;
+      }
+    });
+
+    // 抽屜內下拉選單 change 事件（對獎期別切換、辨識卡選到公-分類自動切外帳）
+    $('#sheetRoot').addEventListener('change', ev => {
+      if (ev.target && ev.target.id === 'lottery-period-select') {
+        state.selectedLotteryPeriod = ev.target.value;
+        openLotterySheet({ autoSync: true });
+      }
+      if (ev.target && ev.target.dataset.k === 'category') {
+        const cardEl = ev.target.closest('.rcard[data-card-id]');
+        if (cardEl && String(ev.target.value || '').startsWith('公-')) {
+          const c = state.reviewCards.find(x => x.id === cardEl.dataset.cardId);
+          if (c && c.data && c.data.bookType !== 'external') {
+            syncReviewCardInputs();
+            c.data.bookType = 'external';
+            replaceReviewCardDom(c.id, [c]);
+          }
+        }
+      }
+    });
+
+    // Lightbox 關閉
+    $('#lightboxRoot').addEventListener('click', ev => {
+      if (ev.target.closest('[data-action="close-lightbox"]')) closeLightbox();
+    });
+
+    // ESC 鍵關閉 Lightbox 或非鎖定抽屜
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') {
+        if ($('#lightbox')) closeLightbox();
+        else if ($('#sheet') && !state.activeSheetOpts.modal) closeSheet();
+      }
+    });
+
+    // 檔案輸入框事件（均於觸發後清空 value 支援重複選圖）
+    $('#camInput').addEventListener('change', ev => {
+      const files = Array.from(ev.target.files || []);
+      ev.target.value = '';
+      if (files.length) addFilesToTray(files);
+    });
+    $('#libInput').addEventListener('change', ev => {
+      const files = Array.from(ev.target.files || []);
+      ev.target.value = '';
+      if (files.length) addFilesToTray(files);
+    });
+    $('#singleReceiptCamInput').addEventListener('change', ev => {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (f) handleManualPhotoSelected(f);
+    });
+    $('#singleReceiptLibInput').addEventListener('change', ev => {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (f) handleManualPhotoSelected(f);
+    });
+    $('#lotteryImgInput').addEventListener('change', async ev => {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (!f) return;
       try {
-        const res = await compressAndScanImage(file, 1400, 0.8, false);
-        await parseLotteryWithGemini('', res.dataUrl);
+        const res = await prepReceiptImage(f, { maxEdge: 1400, quality: 0.8, scanQr: false });
+        await parseLotteryWithGemini('', res.fullDataUrl);
       } catch (err) {
         showToast(`截圖讀取失敗：${err.message}`, true);
-      } finally {
-        ev.target.value = '';
       }
     });
-    document.getElementById('lottery-form').addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const clean8 = id => document.getElementById(id).value.replace(/\D/g, '');
-      const special = clean8('lot-special');
-      const grand = clean8('lot-grand');
-      const rawFirsts = [clean8('lot-first-1'), clean8('lot-first-2'), clean8('lot-first-3')];
-      if (rawFirsts.some(s => s && s.length !== 8)) {
-        showToast('頭獎號碼每組均須為完整的 8 位數字（未填請留空）', true);
-        return;
-      }
-      const first = rawFirsts.filter(s => s.length === 8);
-
-      if ((special && special.length !== 8) || (grand && grand.length !== 8)) {
-        showToast('特別獎與特獎必須為完整的 8 位數字', true);
-        return;
-      }
-      if (!special && !grand && first.length === 0) {
-        showToast('請至少輸入一組 8 碼開獎號碼', true);
-        return;
-      }
-
-      const period = state.selectedLotteryPeriod;
-      state.lottery.periods[period] = {
-        period,
-        rocPeriod: periodToRoc5(period),
-        special,
-        grand,
-        first,
-        updatedAt: Date.now()
-      };
-      state.lottery.updated = Date.now();
-      await idbPut('meta', { key: 'lottery', value: state.lottery });
-      await renderLotteryTab();
-      showToast('已儲存本期開獎號碼並完成對獎！');
-      if (getLedgerToken() && hasValidRepoConfig()) {
-        syncLotteryStore().catch(() => {});
-      }
-    });
-    document.getElementById('lottery-results-list').addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-action="view-photo-period"]');
-      if (!btn) return;
-      openPhotoModal(btn.dataset.month, btn.dataset.id);
-    });
-    document.getElementById('btn-copy-action-yml').addEventListener('click', async () => {
-      try {
-        const res = await fetch('./github-action-template/fetch-invoice-lottery.yml');
-        if (!res.ok) throw new Error('無法讀取範本檔案');
-        const txt = await res.text();
-        await navigator.clipboard.writeText(txt);
-        showToast('已複製 fetch-invoice-lottery.yml 到剪貼簿！');
-      } catch (err) {
-        showToast(`複製失敗：${err.message}`, true);
-      }
-    });
-
-    // 設定頁：分類與帳戶編修
-    document.getElementById('cat-type-switch').addEventListener('click', ev => {
-      const btn = ev.target.closest('.filter-pill');
-      if (!btn || !btn.dataset.catType) return;
-      state.manageCatType = btn.dataset.catType;
-      renderSettingsTab();
-    });
-    document.getElementById('add-category-btn').addEventListener('click', async () => {
-      const input = document.getElementById('new-category-input');
-      const val = input.value.trim().slice(0, 30);
-      if (!val) return;
-      const key = state.manageCatType === 'income' ? 'incomeCategories' : 'expenseCategories';
-      if (state.config[key].includes(val)) {
-        showToast('該分類名稱已存在', true);
-        return;
-      }
-      state.config[key].push(val);
-      input.value = '';
-      await persistConfigAndSync();
-      showToast(`已新增分類「${val}」`);
-    });
-    document.getElementById('cat-manage-list').addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-action]');
-      if (!btn) return;
-      handleCategoryAction(btn.dataset.action, Number(btn.dataset.idx));
-    });
-    document.getElementById('add-account-btn').addEventListener('click', async () => {
-      const input = document.getElementById('new-account-input');
-      const val = input.value.trim().slice(0, 30);
-      if (!val) return;
-      if (state.config.accounts.includes(val)) {
-        showToast('該帳戶名稱已存在', true);
-        return;
-      }
-      state.config.accounts.push(val);
-      input.value = '';
-      await persistConfigAndSync();
-      showToast(`已新增帳戶「${val}」`);
-    });
-    document.getElementById('account-manage-list').addEventListener('click', async ev => {
-      const btn = ev.target.closest('[data-action="acc-del"]');
-      if (!btn) return;
-      const idx = Number(btn.dataset.idx);
-      if (state.config.accounts.length <= 1) return;
-      state.config.accounts.splice(idx, 1);
-      await persistConfigAndSync();
-      showToast('已刪除該帳戶');
-    });
-
-    // 同步設定表單
-    document.getElementById('sync-settings-form').addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const owner = document.getElementById('cfg-owner').value.trim();
-      const repo = document.getElementById('cfg-repo').value.trim();
-      const branch = document.getElementById('cfg-branch').value.trim() || 'main';
-      const defaultBook = document.getElementById('cfg-default-book').value === 'external' ? 'external' : 'internal';
-
-      if (!isValidGithubSegment(owner) || !isValidGithubSegment(repo) || !isValidBranch(branch)) {
-        showToast('Owner、Repo 或 Branch 格式無效，僅允許英數字、底線、連字號與點', true);
-        return;
-      }
-
-      state.syncSettings = { owner, repo, branch, defaultBook };
-      state.repoSizeKb = null;
-      renderRepoQuotaUI();
-      await idbPut('meta', { key: 'syncSettings', value: state.syncSettings });
-      showToast('已儲存同步設定，開始連線測試...');
-      await syncAllNow();
-    });
-
-    // 本機 JSON 備份與還原
-    document.getElementById('btn-backup-json').addEventListener('click', downloadLocalJsonBackup);
-    document.getElementById('btn-restore-json').addEventListener('click', () => document.getElementById('restore-json-input').click());
-    document.getElementById('restore-json-input').addEventListener('change', ev => {
-      handleRestoreJsonFile(ev.target.files[0]);
+    $('#restoreJsonInput').addEventListener('change', ev => {
+      const f = ev.target.files && ev.target.files[0];
       ev.target.value = '';
+      if (f) handleRestoreJsonFile(f);
     });
 
-    // 燈箱關閉
-    const photoModal = document.getElementById('photo-modal');
-    document.getElementById('close-photo-modal-btn').addEventListener('click', () => photoModal.classList.add('hidden'));
-    photoModal.addEventListener('click', ev => {
-      if (ev.target === photoModal) photoModal.classList.add('hidden');
+    // 跨分頁即時監聽首頁 SuVault 金鑰變更與視窗切回刷新
+    let lastKnownToken = getLedgerToken() || '';
+    const refreshVaultLinkState = () => {
+      refreshVaultBadge();
+      const currentToken = getLedgerToken() || '';
+      if (state.activeSheetName === 'settings') refreshSettingsSheetDynamicParts();
+      if (currentToken && !lastKnownToken && hasValidRepoConfig()) {
+        syncAllNow({ quiet: true });
+      } else if (!currentToken && lastKnownToken) {
+        setSyncStatus('idle', '本機模式（尚未設定 Token）');
+      }
+      lastKnownToken = currentToken;
+    };
+    window.addEventListener('storage', ev => {
+      if (!ev.key || ev.key.startsWith('su_toolbox_vault_') || ev.key === 'gemini_api_key') {
+        refreshVaultLinkState();
+      }
+    });
+    window.addEventListener('focus', refreshVaultLinkState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshVaultLinkState();
     });
   }
 
   /* ==================== 啟動初始化 ==================== */
   async function init() {
+    refreshVaultBadge();
+    bindEvents();
+    await render();
+
     try {
       await openDB();
       const savedSync = await idbGet('meta', 'syncSettings');
@@ -2586,24 +3560,39 @@
       if (savedLottery && savedLottery.value) {
         state.lottery = sanitizeLotteryStore(savedLottery.value);
       }
+      // 載入本機憑證 240px 縮圖索引以供明細即時顯示
+      const allReceipts = await idbGetAll('receipts');
+      for (const rec of allReceipts) {
+        if (rec && rec.id) {
+          if (safeDataUrl(rec.thumb)) {
+            state.thumbMap[rec.id] = rec.thumb;
+          } else if (safeDataUrl(rec.dataUrl)) {
+            const t = await createThumbFromDataUrl(rec.dataUrl);
+            if (t) state.thumbMap[rec.id] = t;
+          }
+        }
+      }
 
-      state.entryBook = state.syncSettings.defaultBook;
-      document.getElementById('input-date').value = todayIso();
-      document.getElementById('input-time').value = nowTimeHm();
+      await render();
 
-      bindEvents();
-      renderAllViews();
-
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+      }
       if (getLedgerToken() && hasValidRepoConfig()) {
         syncAllNow({ quiet: true });
       } else {
-        updateSyncHeaderStatus('warn', '本機模式');
+        setSyncStatus('idle', '本機模式（尚未設定 Token）');
       }
     } catch (err) {
       console.error('Init failed:', err);
-      showToast('初始化失敗，請確認瀏覽器未停用 IndexedDB', true);
+      setSyncStatus('error', '本機資料庫異常');
+      showToast('本機資料庫初始化失敗，請確認瀏覽器未停用 IndexedDB', true);
     }
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

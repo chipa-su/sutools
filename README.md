@@ -141,6 +141,13 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-10 (v1.7.0)**：
+  - **「個人日常記帳 (`personal-ledger`)」UI 全面革新並定案手機優先 PWA 設計原則**（詳見 [`doc/dev/plan_personal_ledger_ui_revamp.md`](doc/dev/plan_personal_ledger_ui_revamp.md) 與 [`DESIGN.md`](DESIGN.md) 第 4.3 節）：
+    1. **修復啟動崩潰與跨分頁即時金鑰聯動**：修正 `sanitizeConfig(null)` 等時間戳消毒中 `Number(null) === 0` 誤判導致啟動拋錯的嚴重缺陷（全面改用 `toSafeTimestamp()`），並新增 `storage` / `focus` / `visibilitychange` 監聽器與頂部 Header 金鑰狀態膠囊（自動沿用 `github_sync_token` 或優先 `github_ledger_token`）。
+    2. **清爽單欄儀表板與全圓角視覺**：比照 `trip-expense` 改為 `720px` 單欄清爽儀表板（打開先看本月總覽、彩色圓角分類小計與明細清單，不常駐長表單）；所有分類標籤、內／外帳徽章、篩選列與按鈕統一採全圓角膠囊 (`border-radius: 999px`)。
+    3. **底部懸浮圓角拍照鈕（FAB）＋ 5 張批次拍攝與 AI 自動拆卡核對**：取消底部 4 格 Tab Bar，於螢幕正下方固定懸浮大圓角「拍發票／收據」按鈕；點擊跳出 5 格相片盤 Bottom Sheet（支援連拍與相簿複選最多 5 張），一鍵啟動本地 `jsQR` 直讀 ＋ Gemini AI 批次自動拆卡，辨識結果局部更新不中斷輸入焦點，並於確認後一次批次入帳與背景上傳 `1600px/Q0.8` 憑證原圖（`240px` 縮圖僅存本機 IndexedDB、不進雲端月帳 JSON）。
+    4. **抽屜式按需操作（Bottom Sheet）**：手動新增、點明細編輯、財政部對獎、分類編修與同步設定皆採底部抽屜；檔案輸入框全面改為 iOS Safari 相容 `.sr-only-input` 並支援同圖重選，防快取版號升至 `?v=1.7.0`。
+    5. **跨模型（Flash）紅隊審查與全數修補**：補齊批次送出／手動儲存防連點重入鎖、設定抽屜局部刷新防覆寫表單、編輯頁切入「編修分類」保留輸入與返回、背景抓圖 `sessionSeq` 防競態、搜尋框輸入焦點保護、以及雲端同步失敗明確拋錯。
 - **2026-12-09 (v1.6.0)**：
   - **全新建置「個人日常記帳 (`personal-ledger`)」BYOK PWA 工具**（詳見 [`doc/dev/plan_personal_ledger_mvp.md`](doc/dev/plan_personal_ledger_mvp.md)）：
     1. 首頁金鑰保險箱支援**自動沿用既有 `github_sync_token`**（只需於原 Fine-grained PAT 多勾選 `su-private-data`；另保留選配獨立 `github_ledger_token` 覆寫），並於首頁註冊第 7 張緊湊卡片（分類：`生活理財`，圖示：`savings`，全站防快取升版至 `?v=1.6.1`）。
