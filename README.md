@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)
 
 ---
 
@@ -36,7 +36,7 @@
 | **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.6.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽（7 張工具卡）、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 三金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
 | **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.0` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
 | **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援日本多張收據拍照由 Gemini AI（含 4-Hydrogen / 4-Neon）拆卡辨識、GitHub 獨立分支跨裝置同步、下載最新版 Excel 與結案清理雲端資料 |
-| **個人日常記帳** | [`/personal-ledger/`](personal-ledger/index.html) | `BYOK PWA` | **新分頁** | `savings` | 日常與執行業務記帳 PWA，支援內／外帳切換、可編修 10 類預設分類、本地 `jsQR` ＋ Gemini AI 一拍入帳、財政部三合一對獎（執行業務統編正常領獎）、私有 Repo (`su-private-data`) 按月同步（含 1600px/Q0.8 憑證圖與 500MB 容量提醒）與帶憑證縮圖 Excel 匯出 |
+| **個人日常記帳** | [`/personal-ledger/`](personal-ledger/index.html) | `BYOK PWA` | **新分頁** | `savings` | 日常與執行業務記帳 PWA，支援 1個月／2個月／半年／1年多區間檢視、內帳（全部）vs 外帳切換、10 類可編修分類獨立預設內外帳、本地 `jsQR` ＋ Gemini AI 批次「拍發票」拆卡、財政部對獎（本地智慧解析優先＋末 3～8 碼與增開六獎 3 碼）、私有 Repo 同步（1600px/Q0.8 憑證與 500MB 容量提醒）與單檔雙分頁點擊放大原圖 Excel 匯出 |
 | **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `3 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含三張開啟新分頁之主題卡：<br/>• [日文歌詞對讀簿 (`../jpn-lyricbook/`)](jpn-lyricbook/index.html) — BYOK Gemini AI 歌詞分詞、假名、羅馬拼音、詞性、生字簿 N5 例句與 Private Repo 同步<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
 | **純淨網頁列印** | [`/web-print/`](web-print/index.html) | `v2.2` | **新分頁** | `print` | 多通道正文擷取、1:1 A4 分頁格線模擬與無干擾列印。工具頂部內建活文件導覽按鈕（保留於主目錄）：<br/>• [互動操作說明 (`guide.html`)](web-print/guide.html)<br/>• [版本演進日誌 (`history.html`)](web-print/history.html) |
 | **智能發票報帳辨識** | [`/invoice-scanner/`](invoice-scanner/index.html) | `BYOK AI` | **新分頁** | `receipt_long` | 台灣電子發票 QR Code 本地條碼直讀結合 Gemini AI 店名與報帳分類辨識，支援單筆編輯與一鍵匯出 Excel 報帳表（連動 `vault.js` 金鑰保險箱） |
@@ -85,9 +85,9 @@ tools/
 │   ├── manifest.webmanifest            # PWA 主畫面安裝設定與圖示 (icon-*.png)
 │   └── README.md                       # 使用操作說明
 ├── personal-ledger/                    # 【工具 3】個人日常記帳 PWA (BYOK AI + Private Repo 按月同步)
-│   ├── index.html                      # 主程式 (深藍儀表板風、內外帳、發票對獎、零 inline onclick)
-│   ├── app.css                         # 響應式樣式表 (桌面分頁 + 手機底部 App Bar)
-│   ├── app.js                          # 核心引擎 (IndexedDB、Mutex 同步鎖、500MB 監控、ExcelJS 嵌圖)
+│   ├── index.html                      # 主程式 (深藍儀表板風、多區間內外帳、發票對獎、零 inline onclick)
+│   ├── app.css                         # 清爽單欄 720px PWA 樣式表 (全圓角膠囊、底部懸浮拍發票 FAB、Bottom Sheet)
+│   ├── app.js                          # 核心引擎 (IndexedDB、Mutex 同步鎖、對獎智慧解析、雙分頁超連結 Excel)
 │   ├── manifest.webmanifest            # PWA 主畫面安裝設定與深藍記帳圖示 (icon-*.png)
 │   ├── vendor/jsQR.min.js              # 本地離線台灣電子發票 QR Code 解析庫
 │   └── github-action-template/         # 選配單數月 25 日自動抓取財政部開獎號碼排程範本
@@ -127,7 +127,9 @@ tools/
 │       ├── plan_trip_expense_cloud_sync.md
 │       ├── plan_jpn_lyricbook_integration.md
 │       ├── plan_personal_ledger_architecture.md
-│       └── plan_personal_ledger_mvp.md
+│       ├── plan_personal_ledger_mvp.md
+│       ├── plan_personal_ledger_ui_revamp.md
+│       └── plan_personal_ledger_v18_enhancements.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -141,6 +143,14 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-10 (v1.8.0)**：
+  - **「個人日常記帳 (`personal-ledger`)」6 大實戰回饋強化**（詳見 [`doc/dev/plan_personal_ledger_v18_enhancements.md`](doc/dev/plan_personal_ledger_v18_enhancements.md)）：
+    1. **財政部對獎智慧文字解析 ＋ 末 3～8 碼視覺化 ＋ 增開六獎（3 碼）**：升級為「本地智慧解析優先 ＋ Gemini AI 補強」，自動跳過標題文字、修復官網頭獎 `5碼+3碼`（含全形空白）斷開、排除金額／日期／雲端發票號碼，並新增增開六獎 3 碼支援與頭獎即時末 3 碼提示，同步強化 `fetch-invoice-lottery.yml`。
+    2. **內帳＝全部帳務，符合規定才標記「外帳」**：主畫面總覽改為清爽 2 顆圓角切換（`內帳（全部）` ｜ `外帳`），明細與對獎清單僅於外帳掛橘色「外帳」膠囊；新增／編輯／核對卡改用「計入外帳」圓角開關，且 100% 向下相容既有雲端月帳 JSON。
+    3. **預設 10 項支出分類調整與「每分類獨立預設內／外帳」**：預設分類更新為 `餐飲`、`禮品`、`課程`、`文具`、`印刷`、`加油`、`書籍`、`軟硬體`、`雜貨`、`其他`（其中 `餐飲`、`禮品`、`雜貨`、`其他` 預設內帳，其餘 6 項預設外帳）；「分類與帳戶編修」抽屜新增每分類一鍵切換 `預設外帳 / 預設內帳` 膠囊並同步至雲端 `ledger/config.json`（舊版未自訂預設分類自動無縫升級）。
+    4. **多區間帳務檢視（1 個月 / 2 個月 / 半年 / 1 年）**：新增 4 顆圓角區間膠囊（2 個月對齊台灣發票雙月期），全面連動 KPI 總覽、分類小計、明細清單、搜尋與 Excel 匯出，並支援跨月編輯／刪帳／批次改名與序號防競態背景同步。
+    5. **Excel 單檔雙分頁「點擊放大原圖」**：第 1 頁《帳務明細》保留等比例縮圖並新增原生 `HYPERLINK` 公式超連結 `🔍 點此放大原圖`，一鍵跳轉第 2 頁《憑證原圖》高解析等比例大圖（最寬 `560px`／最高 `720px`，分散多列不碰 Excel 409pt 上限），每張大圖旁附 `↩ 返回明細` 超連結，雙頁共用單份圖片不增肥檔案。
+    6. **底部懸浮主按鈕精簡為「拍發票」**：簡化 FAB 與引導文案，防快取版號升至 `?v=1.8.0`；並完成跨模型（Flash）紅隊審計與全數修補（跨月編輯離線保護原圖不誤刪、對獎標題防錯位、Excel 原生公式連結、遮罩／ESC 尊重 `onClose`、手動覆寫外帳不遭換分類蓋回）。
 - **2026-12-10 (v1.7.0)**：
   - **「個人日常記帳 (`personal-ledger`)」UI 全面革新並定案手機優先 PWA 設計原則**（詳見 [`doc/dev/plan_personal_ledger_ui_revamp.md`](doc/dev/plan_personal_ledger_ui_revamp.md) 與 [`DESIGN.md`](DESIGN.md) 第 4.3 節）：
     1. **修復啟動崩潰與跨分頁即時金鑰聯動**：修正 `sanitizeConfig(null)` 等時間戳消毒中 `Number(null) === 0` 誤判導致啟動拋錯的嚴重缺陷（全面改用 `toSafeTimestamp()`），並新增 `storage` / `focus` / `visibilitychange` 監聽器與頂部 Header 金鑰狀態膠囊（自動沿用 `github_sync_token` 或優先 `github_ledger_token`）。

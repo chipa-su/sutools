@@ -78,19 +78,53 @@ jobs:
               throw new Error(`HTTP ${res.status} — 該期可能尚未開獎或網頁暫時無法存取`);
             }
             const html = await res.text();
-            // 移除標籤保留純文字便於解析 8 碼獎號
+            // 移除標籤保留純文字便於解析獎號（先補齊官網末3碼 span 拆開之 5碼+3碼 格式）
             const plain = html
               .replace(/<script[\s\S]*?<\/script>/gi, ' ')
               .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+              .replace(/<\/?span[^>]*>/gi, '')
               .replace(/<[^>]+>/g, ' ')
               .replace(/\s+/g, ' ');
 
-            const specialMatch = plain.match(/特別獎[^\d]{0,30}(\d{8})/);
-            const grandMatch = plain.match(/特獎[^\d]{0,30}(\d{8})/);
-            const firstSection = plain.match(/頭獎([\s\S]{0,160})/);
-            const firstNums = firstSection ? (firstSection[1].match(/\d{8}/g) || []).slice(0, 3) : [];
+            const beforeCloud = (plain.split(/雲端發票專屬/)[0] || plain)
+              .replace(/(?<!\d)(\d{5})[\s\u00A0\u3000]+(\d{3})(?!\d)/g, '$1$2');
 
-            if (!specialMatch || !grandMatch || firstNums.length < 3) {
+            const findNumsAfter = (regex, stopRegex, limit) => {
+              for (const m of beforeCloud.matchAll(regex)) {
+                const rest = beforeCloud.slice(m.index + m[0].length);
+                const stop = stopRegex ? rest.search(stopRegex) : -1;
+                const seg = (stop >= 0 ? rest.slice(0, stop) : rest)
+                  .replace(/10,000,000|2,000,000|200,000/g, ' ')
+                  .replace(/(?:1000|200|20)\s*萬/g, ' ');
+                const hits = (seg.match(/(?<!\d)\d{8}(?!\d)/g) || []).filter(n => n !== '10000000' && n !== '00000000');
+                if (hits.length > 0) return hits.slice(0, limit);
+              }
+              return [];
+            };
+
+            const special = findNumsAfter(/特別獎/g, /特別獎|(?<!特)特獎|頭獎|二獎|增開六獎/, 1)[0] || '';
+            const grand = findNumsAfter(/(?<!特)特獎/g, /特別獎|(?<!特)特獎|頭獎|二獎|增開六獎/, 1)[0] || '';
+            const firstNums = findNumsAfter(/頭獎/g, /特別獎|(?<!特)特獎|頭獎|二獎|三獎|四獎|五獎|六獎|增開六獎|領獎期間/, 3);
+
+            let addSixNums = [];
+            for (const m of beforeCloud.matchAll(/增開六獎/g)) {
+              const rest = beforeCloud.slice(m.index + m[0].length);
+              const stop = rest.search(/領獎期間|注意事項|兌獎/);
+              const seg = stop >= 0 ? rest.slice(0, stop) : rest;
+              if (/^\s*[:：]?\s*無/.test(seg)) break;
+              const cleaned = seg
+                .replace(/\b1\d{2}[\/.-]\d{1,2}[\/.-]\d{1,2}\b/g, ' ')
+                .replace(/1\d{2}\s*年/g, ' ')
+                .replace(/200\s*元/g, ' ')
+                .replace(/末\s*3\s*[位碼]/g, ' ');
+              const hits = cleaned.match(/(?<!\d)\d{3}(?!\d)/g) || [];
+              if (hits.length > 0) {
+                addSixNums = Array.from(new Set(hits)).slice(0, 6);
+                break;
+              }
+            }
+
+            if (!special || !grand || firstNums.length < 3) {
               throw new Error('尚未在頁面中解析出完整 5 組 8 碼開獎號碼（可能尚未公布）');
             }
 
@@ -115,9 +149,10 @@ jobs:
             store.periods[isoKey] = {
               period: isoKey,
               rocPeriod,
-              special: specialMatch[1],
-              grand: grandMatch[1],
+              special,
+              grand,
               first: firstNums,
+              addSix: addSixNums,
               sourceUrl: url,
               updatedAt: Date.now()
             };

@@ -1,7 +1,7 @@
 /* ==========================================================================
-   蘇的工具箱 / 個人日常記帳 (personal-ledger/app.css v1.7.0)
+   蘇的工具箱 / 個人日常記帳 (personal-ledger/app.css v1.8.0)
    遵循 DESIGN.md — 深藍專業儀表板風 + 4.3 手機優先 PWA 清爽儀表板規範
-   特色：單欄 720px、全圓角膠囊標籤、底部懸浮圓角拍照鈕、Bottom Sheet 抽屜
+   特色：單欄 720px、全圓角膠囊標籤、多區間檢視、底部懸浮拍發票鈕、Bottom Sheet 抽屜
    ========================================================================== */
 
 :root {
@@ -242,11 +242,53 @@ input, select, textarea { font: inherit; color: inherit; }
 
 .month-label {
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 700;
   color: var(--ink-primary);
-  padding: 0 8px;
+  padding: 0 6px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 區間切換膠囊列（1 個月 / 2 個月 / 半年 / 1 年） ── */
+.range-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.range-pills {
+  display: inline-flex;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-default);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 3px;
+  box-shadow: var(--shadow-card);
+  width: 100%;
+}
+.range-pills button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  border-radius: var(--radius-pill);
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.range-pills button:hover:not(.on) {
+  color: var(--accent-primary);
+  background: var(--bg-subtle);
+}
+.range-pills button.on {
+  background: var(--board-bg);
+  color: #FFFFFF;
 }
 
 .iconbtn {
@@ -800,6 +842,92 @@ label.f > span {
 .seg-btn.active[data-val="internal"] { background: var(--color-internal); color: #FFFFFF; }
 .seg-btn.active[data-val="external"] { background: var(--color-external); color: #FFFFFF; }
 
+/* ── 外帳開關膠囊（內帳為全部，勾選才加外帳標籤） ─── */
+.ext-toggle {
+  border: 1px solid var(--line-default);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border-radius: var(--radius-pill);
+  padding: 7px 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+  width: 100%;
+}
+.ext-toggle .material-symbols-outlined { font-size: 18px; }
+.ext-toggle:hover {
+  border-color: var(--color-external);
+  color: var(--color-external);
+}
+.ext-toggle.is-on {
+  background: var(--color-external);
+  border-color: var(--color-external);
+  color: #FFFFFF;
+}
+.ext-toggle.is-on:hover {
+  filter: brightness(1.06);
+  color: #FFFFFF;
+}
+
+/* ── 對獎末 3～8 碼視覺提示 ─────────────────────────── */
+.lot-tail-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+}
+.lot-tail-hint b {
+  background: var(--color-win-soft);
+  color: var(--color-win);
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+}
+.lot-rules-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+/* ── 分類管理：預設內／外帳切換膠囊 ────────────────── */
+.cat-manage-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cat-book-btn {
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: all 0.15s ease;
+}
+.cat-book-btn:hover {
+  border-color: var(--color-external);
+  color: var(--color-external);
+}
+.cat-book-btn.is-ext {
+  background: var(--color-external-soft);
+  border-color: rgba(194, 65, 12, 0.35);
+  color: var(--color-external);
+}
+
 .chip-group {
   display: flex;
   flex-wrap: wrap;
@@ -967,6 +1095,7 @@ label.f > span {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 7px 10px;
   border-radius: 12px;
