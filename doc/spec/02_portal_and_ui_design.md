@@ -1,6 +1,6 @@
 # 第 02 章：入口介面與視覺設計規格
 
-> **章節狀態**：✅ 已全數實作完成（v1.8.0 緊湊兩截式卡片、三金鑰保險箱、手機優先 PWA 清爽儀表板設計原則、個人日常記帳多區間與雙分頁 Excel 強化、3 主題語言學習中心與防快取版，詳見 [DESIGN.md](../../DESIGN.md)、[index.html](../../index.html)、[personal-ledger/index.html](../../personal-ledger/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
+> **章節狀態**：✅ 已全數實作完成（v1.9.0 緊湊兩截式卡片、三金鑰保險箱、手機優先 PWA 清爽儀表板設計原則、個人日常記帳合併導覽卡與彩色分類選取微調、3 主題語言學習中心與防快取版，詳見 [DESIGN.md](../../DESIGN.md)、[index.html](../../index.html)、[personal-ledger/index.html](../../personal-ledger/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
 
 ---
 
@@ -51,7 +51,7 @@
    - **主入口 (`data/tools.json`)**：除 **「語言學習中心 (`learning-language`)」** 設為 `"openInNewTab": false`（於原頁面進入第二層次主題頁）外，其餘所有工具卡片皆設為 `"openInNewTab": true`（點擊開啟新分頁並帶入 `target="_blank" rel="noopener noreferrer"`）。
    - **語言學習中心第二頁 (`learning-language/topics.json`)**：所有語言手冊小卡片版面格式與開啟方式完全比照辦理，皆設為 `"openInNewTab": true`（點擊開啟新分頁）。
 4. **靜態資源防快取機制 (Cache-Busting `?v=x.y.z`)**：
-   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html`、`learning-language/index.html`、`jpn-lyricbook/index.html` 與 `personal-ledger/index.html` 引入樣式、腳本及設定檔時統一附加版本查詢參數（首頁為 `?v=1.6.1`，`personal-ledger` 目前為 `?v=1.8.0`）。
+   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html`、`learning-language/index.html`、`jpn-lyricbook/index.html` 與 `personal-ledger/index.html` 引入樣式、腳本及設定檔時統一附加版本查詢參數（首頁為 `?v=1.6.1`，`personal-ledger` 目前為 `?v=1.9.0`）。
 
 ---
 

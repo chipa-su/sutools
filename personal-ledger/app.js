@@ -1,5 +1,5 @@
 /**
- * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.8.0)
+ * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.9.0)
  * -------------------------------------------------------------------------
  * 設計與架構特色（對齊 DESIGN.md 4.3 手機優先 PWA 清爽儀表板規範）：
  * 1. 清爽單欄儀表板（720px）＋ 全圓角膠囊標籤 ＋ 1個月/2個月/半年/1年多區間檢視 ＋ 底部懸浮「拍發票」FAB。
@@ -13,7 +13,7 @@
   'use strict';
 
   /* ==================== 常數與預設資料 ==================== */
-  const APP_VERSION = '1.8.0';
+  const APP_VERSION = '1.9.0';
   const DB_NAME = 'su_personal_ledger_db';
   const DB_VERSION = 1;
   const VAULT_GEMINI_KEY = 'gemini_api_key';
@@ -24,7 +24,7 @@
   const RANGE_MODE_KEY = 'su_personal_ledger_range_mode';
 
   const MAX_BATCH_PHOTOS = 5;
-  const RECEIPT_MAX_EDGE = 1600;
+  const RECEIPT_MAX_EDGE = 1280;
   const RECEIPT_QUALITY = 0.8;
   const THUMB_MAX_EDGE = 240;
   const THUMB_QUALITY = 0.72;
@@ -1276,7 +1276,7 @@
     }
   }
 
-  /* ==================== 圖片壓縮 (1600px/Q0.8 + 240px 縮圖) ＋ 台灣發票 QR 直讀 ==================== */
+  /* ==================== 圖片壓縮 (1280px/Q0.8 + 240px 縮圖) ＋ 台灣發票 QR 直讀 ==================== */
   function parseTaiwanQR(text) {
     if (typeof text === 'string' && text.length >= 53 && /^[A-Z]{2}\d{8}\d{7}/.test(text)) {
       const invoiceNo = text.substring(0, 10);
@@ -1837,7 +1837,7 @@
       wb.creator = '蘇的工具箱 / 個人日常記帳';
       wb.created = new Date();
 
-      const bookLabel = state.bookFilter === 'external' ? '外帳' : '內帳全部';
+      const bookLabel = state.bookFilter === 'external' ? '外帳' : '內帳';
       const detailSheetName = '帳務明細';
       const photoSheetName = '憑證原圖';
       const ws = wb.addWorksheet(detailSheetName);
@@ -2218,30 +2218,29 @@
     const pw = rangeInfo.periodWord;
 
     appEl.innerHTML = `
-      <!-- 區間導覽與工具按鈕列 -->
-      <div class="month-bar">
-        <div class="month-switcher">
-          <button type="button" class="iconbtn" data-action="prev-range" aria-label="上個區間" title="上個區間">
-            <span class="material-symbols-outlined">chevron_left</span>
+      <!-- 合併式頂部導覽卡片（月份切換 ＋ 工具鈕 ＋ 週期切換） -->
+      <div class="nav-card">
+        <div class="month-bar-row">
+          <div class="month-switcher">
+            <button type="button" class="iconbtn" data-action="prev-range" aria-label="上個區間" title="上個區間">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            <span class="month-label">${esc(rangeInfo.label)}</span>
+            <button type="button" class="iconbtn" data-action="next-range" aria-label="下個區間" title="下個區間">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+          </div>
+          <button type="button" class="iconbtn accent" data-action="open-lottery" aria-label="財政部對獎" title="財政部統一發票對獎">
+            <span class="material-symbols-outlined">confirmation_number</span>
           </button>
-          <span class="month-label">${esc(rangeInfo.label)}</span>
-          <button type="button" class="iconbtn" data-action="next-range" aria-label="下個區間" title="下個區間">
-            <span class="material-symbols-outlined">chevron_right</span>
+          <button type="button" class="iconbtn" data-action="open-categories" aria-label="分類與帳戶編修" title="分類、預設內外帳與帳戶編修">
+            <span class="material-symbols-outlined">label</span>
+          </button>
+          <button type="button" class="iconbtn" data-action="open-sync-settings" aria-label="同步與備份設定" title="私有 Repo 同步、500MB 容量與備份">
+            <span class="material-symbols-outlined">tune</span>
           </button>
         </div>
-        <button type="button" class="iconbtn accent" data-action="open-lottery" aria-label="財政部對獎" title="財政部統一發票對獎">
-          <span class="material-symbols-outlined">confirmation_number</span>
-        </button>
-        <button type="button" class="iconbtn" data-action="open-categories" aria-label="分類與帳戶編修" title="分類、預設內外帳與帳戶編修">
-          <span class="material-symbols-outlined">label</span>
-        </button>
-        <button type="button" class="iconbtn" data-action="open-sync-settings" aria-label="同步與備份設定" title="私有 Repo 同步、500MB 容量與備份">
-          <span class="material-symbols-outlined">tune</span>
-        </button>
-      </div>
 
-      <!-- 顯示區間切換（1 個月 / 2 個月 / 半年 / 1 年） -->
-      <div class="range-bar">
         <div class="range-pills" role="group" aria-label="帳務顯示區間">
           <button type="button" class="${rangeInfo.mode === '1m' ? 'on' : ''}" data-action="set-range-mode" data-mode="1m">1 個月</button>
           <button type="button" class="${rangeInfo.mode === '2m' ? 'on' : ''}" data-action="set-range-mode" data-mode="2m">2 個月</button>
@@ -2252,12 +2251,12 @@
 
       ${renderCloudBarHtml()}
 
-      <!-- 區間總覽卡片（2 顆圓角切換：內帳全部 / 外帳 + 4 格 KPI） -->
+      <!-- 區間總覽卡片（2 顆圓角切換：內帳 / 外帳 + 4 格 KPI） -->
       <section class="card" aria-label="帳務總覽">
         <div class="card-hd">
           <h3><span class="material-symbols-outlined">account_balance</span><span>${esc(pw)}總覽</span></h3>
           <div class="book-pills" role="group" aria-label="內外帳篩選">
-            <button type="button" class="${state.bookFilter !== 'external' ? 'on' : ''}" data-action="set-book-filter" data-book="all">內帳（全部）</button>
+            <button type="button" class="${state.bookFilter !== 'external' ? 'on' : ''}" data-action="set-book-filter" data-book="all">內帳</button>
             <button type="button" class="${state.bookFilter === 'external' ? 'on' : ''}" data-action="set-book-filter" data-book="external">外帳</button>
           </div>
         </div>
@@ -2319,20 +2318,17 @@
         </div>
       </section>
 
-      <!-- 明細下方清爽功能按鈕列（手動新增 / 匯出 Excel / 財政部對獎） -->
-      <div class="btns" style="margin-bottom:14px;">
+      <!-- 明細下方 3 顆等寬等高按鈕列（手動新增 / 匯出 Excel / Excel 嵌圖） -->
+      <div class="action-grid">
         <button type="button" class="btn" data-action="open-manual-add">
           <span class="material-symbols-outlined">add</span><span>手動新增</span>
         </button>
         <button type="button" class="btn teal" data-action="export-excel">
-          <span class="material-symbols-outlined">download</span><span>匯出${esc(pw)} Excel</span>
+          <span class="material-symbols-outlined">download</span><span>匯出 Excel</span>
         </button>
-        <button type="button" class="btn small" data-action="toggle-export-photos" title="切換匯出 Excel 時是否嵌入憑證縮圖與可點擊放大原圖分頁">
+        <button type="button" class="btn ${state.exportIncludePhotos ? 'is-toggle-on' : ''}" data-action="toggle-export-photos" title="切換匯出 Excel 時是否嵌入憑證縮圖與可點擊放大原圖分頁">
           <span class="material-symbols-outlined">${state.exportIncludePhotos ? 'check_circle' : 'radio_button_unchecked'}</span>
-          <span>Excel 嵌圖放大</span>
-        </button>
-        <button type="button" class="btn" data-action="open-lottery">
-          <span class="material-symbols-outlined">confirmation_number</span><span>財政部對獎</span>
+          <span>Excel 嵌圖</span>
         </button>
       </div>
 
@@ -2467,7 +2463,7 @@
 
     openSheet('capture', '拍發票（批次辨識）', `
       ${aiNotice}
-      <div class="muted">一次最多 ${MAX_BATCH_PHOTOS} 張，可連續拍照或從相簿複選。拍完按「開始辨識」，會自動壓縮至 1600px、直讀發票 QR Code 並由 Gemini AI 拆卡分類（一張照片拍多張發票也會自動拆卡）。</div>
+      <div class="muted">一次最多 ${MAX_BATCH_PHOTOS} 張，可連續拍照或從相簿複選。拍完按「開始辨識」，會自動壓縮至 1280px、直讀發票 QR Code 並由 Gemini AI 拆卡分類（一張照片拍多張發票也會自動拆卡）。</div>
       <div class="tray">${slots.join('')}</div>
       <div class="btns">
         <button type="button" class="btn" ${state.tray.length >= MAX_BATCH_PHOTOS ? 'disabled' : ''} data-action="trigger-cam">
@@ -2576,7 +2572,6 @@
     const catList = d.type === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
     const cats = catList.includes(d.category) ? catList : [...catList, d.category];
     const accs = state.config.accounts.includes(d.account) ? state.config.accounts : [...state.config.accounts, d.account];
-    const isExt = d.bookType === 'external';
 
     return `
       <div class="seg-row">
@@ -2584,10 +2579,10 @@
           <button type="button" class="seg-btn ${d.type === 'expense' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="type" data-val="expense">支出</button>
           <button type="button" class="seg-btn ${d.type === 'income' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="type" data-val="income">收入</button>
         </div>
-        <button type="button" class="ext-toggle ${isExt ? 'is-on' : ''}" data-action="rcard-toggle-ext" data-id="${esc(card.id)}" aria-pressed="${isExt ? 'true' : 'false'}">
-          <span class="material-symbols-outlined">${isExt ? 'check_circle' : 'radio_button_unchecked'}</span>
-          <span>${isExt ? '已計入外帳' : '計入外帳'}</span>
-        </button>
+        <div class="seg-control">
+          <button type="button" class="seg-btn ${d.bookType !== 'external' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="bookType" data-val="internal">內帳</button>
+          <button type="button" class="seg-btn ${d.bookType === 'external' ? 'active' : ''}" data-action="rcard-seg" data-id="${esc(card.id)}" data-field="bookType" data-val="external">外帳</button>
+        </div>
       </div>
 
       <div class="grid3">
@@ -2798,7 +2793,7 @@
       state.isSubmitting = false;
     }
 
-    // 背景同步所有受影響月份與 1600px 憑證原圖
+    // 背景同步所有受影響月份與 1280px 憑證原圖
     if (getLedgerToken() && hasValidRepoConfig()) {
       setSyncStatus('syncing', '正在同步帳目與憑證...');
       try {
@@ -2921,7 +2916,6 @@
     const accs = state.config.accounts.includes(m.account) ? state.config.accounts : [...state.config.accounts, m.account];
     const previewSrc = safeDataUrl(m.thumbDataUrl) || safeDataUrl(m.fullDataUrl);
 
-    const isExt = m.bookType === 'external';
     const bodyHtml = `
       <div class="rcard" style="margin-bottom:0;">
         <div class="seg-row">
@@ -2929,10 +2923,10 @@
             <button type="button" class="seg-btn ${m.type === 'expense' ? 'active' : ''}" data-action="manual-seg" data-field="type" data-val="expense">支出</button>
             <button type="button" class="seg-btn ${m.type === 'income' ? 'active' : ''}" data-action="manual-seg" data-field="type" data-val="income">收入</button>
           </div>
-          <button type="button" class="ext-toggle ${isExt ? 'is-on' : ''}" data-action="manual-toggle-ext" aria-pressed="${isExt ? 'true' : 'false'}" title="全部帳目皆計入內帳；符合報帳／報稅規定請開啟計入外帳">
-            <span class="material-symbols-outlined">${isExt ? 'check_circle' : 'radio_button_unchecked'}</span>
-            <span>${isExt ? '已計入外帳' : '計入外帳'}</span>
-          </button>
+          <div class="seg-control">
+            <button type="button" class="seg-btn ${m.bookType !== 'external' ? 'active' : ''}" data-action="manual-seg" data-field="bookType" data-val="internal">內帳</button>
+            <button type="button" class="seg-btn ${m.bookType === 'external' ? 'active' : ''}" data-action="manual-seg" data-field="bookType" data-val="external">外帳</button>
+          </div>
         </div>
 
         <label class="f">
@@ -2951,9 +2945,17 @@
             <button type="button" class="btn small" data-action="open-categories" style="padding:2px 9px;font-size:11.5px;">編修分類</button>
           </div>
           <div class="chip-group">
-            ${catList.map(c => `
-              <button type="button" class="cat-chip ${c === m.category ? 'active' : ''}" data-action="manual-pick-cat" data-cat="${esc(c)}">${esc(c)}</button>
-            `).join('')}
+            ${catList.map(c => {
+              const [bg, fg] = catColor(c);
+              const isSel = c === m.category;
+              const styleAttr = isSel ? ` style="background:${fg};border-color:${fg};color:#FFFFFF;"` : '';
+              const dotBg = isSel ? bg : fg;
+              return `
+                <button type="button" class="cat-chip ${isSel ? 'active' : ''}"${styleAttr} data-action="manual-pick-cat" data-cat="${esc(c)}">
+                  <i class="cat-dot" style="background:${dotBg}"></i>
+                  <span>${esc(c)}</span>
+                </button>`;
+            }).join('')}
           </div>
         </div>
 
@@ -2979,7 +2981,7 @@
         <!-- 選配附加／檢視憑證照片 -->
         <div style="background:var(--bg-subtle);border:1px solid var(--line-default);border-radius:12px;padding:10px 12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">憑證照片（1600px · Q0.8）</span>
+            <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">憑證照片（1280px · Q0.8）</span>
             <div class="btns" style="gap:6px;">
               <button type="button" class="btn small" data-action="manual-cam"><span class="material-symbols-outlined">photo_camera</span><span>拍照</span></button>
               <button type="button" class="btn small" data-action="manual-lib"><span class="material-symbols-outlined">photo_library</span><span>選圖</span></button>
@@ -3285,40 +3287,41 @@
     });
     evaluated.sort((a, b) => ((b.win && b.win.prize) || 0) - ((a.win && a.win.prize) || 0));
 
+    const hasNumbers = Boolean(draw && (draw.special || draw.grand || (draw.first && draw.first.length) || (draw.addSix && draw.addSix.length)));
+    const winningEvaluated = evaluated.filter(x => Boolean(x.win));
+
     const resultsHtml = !invRows.length
       ? `<div class="empty">本期（${esc(months.join('、'))}）尚無含發票號碼的帳目</div>`
-      : evaluated.map(({ row: r, win }) => {
-        const winDetail = win
-          ? (win.matchLen < 8
-            ? `${win.name}・${win.name === '增開六獎' ? '3碼' : `末${win.matchLen}碼`} ${win.matchedTail}`
-            : `${win.name}・全8碼`)
-          : '';
-        const stPill = !draw
-          ? '<span class="pill pill-neutral">未填開獎號</span>'
-          : (win
-            ? `<span class="pill pill-win">🏆 ${esc(winDetail)} (${formatMoney(win.prize)})</span>`
-            : '<span class="pill pill-neutral">未中獎</span>');
-        const bookPill = r.bookType === 'external' ? '<span class="pill pill-external">外帳</span>' : '';
-        const ubnPill = r.buyerId ? `<span class="pill pill-ubn">統編 ${esc(r.buyerId)} · 執行業務可領獎</span>` : '';
-        const rowStyle = `${win ? 'background:#FDF7FF;' : ''}${r.hasReceipt ? '' : 'cursor:default;'}`;
-        return `
-          <div class="row" style="${rowStyle}" ${r.hasReceipt ? `data-action="view-lottery-photo" data-month="${esc(monthFromDate(r.date))}" data-id="${esc(r.id)}"` : ''}>
-            <div class="main">
-              <div class="m" style="margin-top:0;">
-                <span class="pill pill-inv">${esc(r.invoiceNo)}</span>
-                ${stPill}
-                ${bookPill}
-                ${ubnPill}
-              </div>
-              <div class="m">
-                <span class="date-txt">${esc(r.date)}</span>
-                <span>· ${esc(r.vendor || r.item || r.category)}</span>
-                <span>· 消費 ${formatMoney(r.amount)}</span>
-              </div>
-            </div>
-            ${r.hasReceipt ? '<span class="pill pill-neutral"><span class="material-symbols-outlined" style="font-size:15px;">photo_camera</span>查圖</span>' : ''}
-          </div>`;
-      }).join('');
+      : (!hasNumbers
+        ? `<div class="empty">本期共有 ${invRows.length} 張發票，請先於上方解析或輸入開獎號碼並儲存，系統將只顯示中獎發票</div>`
+        : (!winningEvaluated.length
+          ? `<div class="empty">本期已比對 ${invRows.length} 張發票，目前尚無中獎發票，下期再接再厲！</div>`
+          : winningEvaluated.map(({ row: r, win }) => {
+            const winDetail = win.matchLen < 8
+              ? `${win.name}・${win.name === '增開六獎' ? '3碼' : `末${win.matchLen}碼`} ${win.matchedTail}`
+              : `${win.name}・全8碼`;
+            const stPill = `<span class="pill pill-win">🏆 ${esc(winDetail)} (${formatMoney(win.prize)})</span>`;
+            const bookPill = r.bookType === 'external' ? '<span class="pill pill-external">外帳</span>' : '';
+            const ubnPill = r.buyerId ? `<span class="pill pill-ubn">統編 ${esc(r.buyerId)} · 執行業務可領獎</span>` : '';
+            const rowStyle = `background:#FDF7FF;${r.hasReceipt ? '' : 'cursor:default;'}`;
+            return `
+              <div class="row" style="${rowStyle}" ${r.hasReceipt ? `data-action="view-lottery-photo" data-month="${esc(monthFromDate(r.date))}" data-id="${esc(r.id)}"` : ''}>
+                <div class="main">
+                  <div class="m" style="margin-top:0;">
+                    <span class="pill pill-inv">${esc(r.invoiceNo)}</span>
+                    ${stPill}
+                    ${bookPill}
+                    ${ubnPill}
+                  </div>
+                  <div class="m">
+                    <span class="date-txt">${esc(r.date)}</span>
+                    <span>· ${esc(r.vendor || r.item || r.category)}</span>
+                    <span>· 消費 ${formatMoney(r.amount)}</span>
+                  </div>
+                </div>
+                ${r.hasReceipt ? '<span class="pill pill-neutral"><span class="material-symbols-outlined" style="font-size:15px;">photo_camera</span>查圖</span>' : ''}
+              </div>`;
+          }).join('')));
 
     const f1 = draw && draw.first[0] ? draw.first[0] : '';
     const f2 = draw && draw.first[1] ? draw.first[1] : '';
@@ -3661,7 +3664,7 @@
         <span style="font-family:var(--font-mono);">${mb != null ? `${mb.toFixed(1)} MB / 500 MB (${pct}%)` : '尚未偵測'}</span>
       </div>
       <div class="quota-bar-track"><div class="quota-bar-fill ${barCls}" style="width:${pct}%"></div></div>
-      <div class="muted" style="font-size:11.5px;">憑證照片壓縮為長邊 <code>1600px</code>、JPEG <code>0.8</code>，獨立存放於 <code>ledger/YYYY/receipts/</code> 不影響月帳 JSON 速度。</div>`;
+      <div class="muted" style="font-size:11.5px;">憑證照片壓縮為長邊 <code>1280px</code>、JPEG <code>0.8</code>，獨立存放於 <code>ledger/YYYY/receipts/</code> 不影響月帳 JSON 速度。</div>`;
   }
 
   // 僅局部更新設定抽屜中的金鑰狀態與容量條，絕不覆蓋使用者正在編輯中的表單輸入框
@@ -3954,6 +3957,9 @@
           const c = state.reviewCards.find(x => x.id === target.dataset.id);
           if (!c || !c.data) break;
           c.data[target.dataset.field] = target.dataset.val;
+          if (target.dataset.field === 'bookType') {
+            c.data.bookTypeManualOverride = true;
+          }
           if (target.dataset.field === 'type') {
             const list = c.data.type === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
             if (!list.includes(c.data.category)) c.data.category = list[0] || '其他';
@@ -3966,20 +3972,14 @@
           replaceReviewCardDom(c.id, [c]);
           break;
         }
-        case 'rcard-toggle-ext': {
-          syncReviewCardInputs();
-          const c = state.reviewCards.find(x => x.id === target.dataset.id);
-          if (!c || !c.data) break;
-          c.data.bookType = c.data.bookType === 'external' ? 'internal' : 'external';
-          c.data.bookTypeManualOverride = true;
-          replaceReviewCardDom(c.id, [c]);
-          break;
-        }
         // 手動新增 / 單筆編輯抽屜
         case 'manual-seg': {
           if (!state.manualEdit) break;
           syncManualInputsToState();
           state.manualEdit[target.dataset.field] = target.dataset.val;
+          if (target.dataset.field === 'bookType') {
+            state.manualEdit.bookTypeManualOverride = true;
+          }
           if (target.dataset.field === 'type') {
             const list = state.manualEdit.type === 'income' ? state.config.incomeCategories : state.config.expenseCategories;
             if (!list.includes(state.manualEdit.category)) {
@@ -3991,14 +3991,6 @@
               }
             }
           }
-          drawManualEditSheet();
-          break;
-        }
-        case 'manual-toggle-ext': {
-          if (!state.manualEdit) break;
-          syncManualInputsToState();
-          state.manualEdit.bookType = state.manualEdit.bookType === 'external' ? 'internal' : 'external';
-          state.manualEdit.bookTypeManualOverride = true;
           drawManualEditSheet();
           break;
         }
@@ -4033,7 +4025,7 @@
         case 'manual-view-photo':
           if (!state.manualEdit) break;
           if (safeDataUrl(state.manualEdit.fullDataUrl)) {
-            openLightbox(state.manualEdit.fullDataUrl, '憑證原圖（1600px · Q0.8）');
+            openLightbox(state.manualEdit.fullDataUrl, '憑證原圖（1280px · Q0.8）');
           } else if (state.manualEdit.rowId) {
             openLightboxForRow(state.manualEdit.originalMonth || state.currentMonth, state.manualEdit.rowId);
           }
