@@ -33,3 +33,11 @@
 - [personal-ledger/app.css](../../personal-ledger/app.css)：新增 `.nav-card` 合併導覽卡片、`.action-grid` 3 顆等大按鈕列、分類小色點 `.cat-dot` 與動態色 `.cat-chip.active` 樣式。
 - [personal-ledger/app.js](../../personal-ledger/app.js)：實作上述 7 項微調並升版 `APP_VERSION = '1.9.0'`。
 - [doc/spec/00_overview.md](../spec/00_overview.md)、[doc/spec/02_portal_and_ui_design.md](../spec/02_portal_and_ui_design.md)、[README.md](../../README.md)：完工後同步回寫規格書與更新日誌。
+
+---
+
+## 3. v1.9.1 追補微調（AI 分類與付款方式判讀規則）
+
+- **生活用品歸類規則**：於 `buildReceiptBatchPrompt()` 加入規則，若消費品項屬生活用品、日用品或明顯不屬於外帳報帳範圍的物品，優先歸類為「**禮品**」（動態判斷分類清單含「禮品」時啟用）。
+- **付款方式視覺判讀強化**：明文化信用卡（VISA/Master/JCB/卡號末四碼/簽帳單）、行動支付（LINE Pay/街口/全支付/Apple Pay/悠遊付）、現金（收現/找零）與銀行轉帳（轉帳/匯款）關鍵字對應；若照片未印出付款方式則回落帳戶清單第一項。
+

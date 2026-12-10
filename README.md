@@ -144,6 +144,10 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-10 (v1.9.1)**：
+  - **「個人日常記帳 (`personal-ledger`)」AI 分類與付款方式辨識規則強化**（詳見 [`doc/dev/plan_personal_ledger_v19_ui_polish.md`](doc/dev/plan_personal_ledger_v19_ui_polish.md)）：
+    1. 於 Gemini 收據辨識 Prompt 加入**生活用品歸類規則**：非外帳報帳範圍之日常／生活用品優先設定標籤為「**禮品**」。
+    2. 強化**付款方式 (`account`) 視覺判讀規則**：明文化信用卡（VISA／Master／JCB／卡號末四碼／簽帳單）、行動支付（LINE Pay／街口／全支付／Apple Pay／悠遊付）、現金（收現／找零）與銀行轉帳關鍵字辨識，未標示時回落帳戶清單第一項，防快取版號升至 `?v=1.9.1`。
 - **2026-12-10 (v1.9.0)**：
   - **「個人日常記帳 (`personal-ledger`)」畫質與 7 項介面細節微調**（詳見 [`doc/dev/plan_personal_ledger_v19_ui_polish.md`](doc/dev/plan_personal_ledger_v19_ui_polish.md)）：
     1. **憑證壓縮調整為 `1280px / JPEG 0.8`**：大幅減少單張照片體積、加速手機上傳並讓年度含圖 Excel 更輕快流暢，同步更新所有介面規格文案。

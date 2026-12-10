@@ -1,5 +1,5 @@
 /**
- * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.9.0)
+ * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.9.1)
  * -------------------------------------------------------------------------
  * 設計與架構特色（對齊 DESIGN.md 4.3 手機優先 PWA 清爽儀表板規範）：
  * 1. 清爽單欄儀表板（720px）＋ 全圓角膠囊標籤 ＋ 1個月/2個月/半年/1年多區間檢視 ＋ 底部懸浮「拍發票」FAB。
@@ -13,7 +13,7 @@
   'use strict';
 
   /* ==================== 常數與預設資料 ==================== */
-  const APP_VERSION = '1.9.0';
+  const APP_VERSION = '1.9.1';
   const DB_NAME = 'su_personal_ledger_db';
   const DB_VERSION = 1;
   const VAULT_GEMINI_KEY = 'gemini_api_key';
@@ -1414,6 +1414,10 @@
     const expCats = state.config.expenseCategories.join('、');
     const extCats = (state.config.externalCategories || []).join('、') || '無';
     const accounts = state.config.accounts.join('、');
+    const defaultAcc = state.config.accounts[0] || '現金';
+    const giftRule = state.config.expenseCategories.includes('禮品')
+      ? '\n3. 【生活用品歸類規則】若品項屬於生活用品、日用品、家用消耗品、個人日常採買或其他可能不屬於外帳報帳範圍的物品，請優先將 category 設為「禮品」（除非品項明確屬於餐飲、課程、文具、印刷、加油、書籍或軟硬體）。'
+      : '';
     const qrHint = qrResult
       ? `\n本地台灣電子發票 QR Code 已精準讀出其中一張發票：發票號碼=${qrResult.invoiceNo}、日期=${qrResult.date}、金額=${qrResult.amount}、買方統編=${qrResult.buyerId || '無'}、賣方統編=${qrResult.sellerId || '無'}。請優先沿用此精準數值。`
       : '';
@@ -1428,7 +1432,7 @@
       "amount": 總金額整數,
       "category": "必須嚴格從以下分類擇一：${expCats}",
       "bookType": "external 或 internal（屬於以下預設外帳分類【${extCats}】或發票含買方統編時填 external，其餘填 internal）",
-      "account": "從以下帳戶擇一或依收據付款方式推斷：${accounts}",
+      "account": "必須嚴格從以下帳戶擇一：${accounts}",
       "invoiceNo": "10碼發票號碼如 AB12345678，無則空字串",
       "buyerId": "8碼買方統編，無則空字串",
       "sellerId": "8碼賣方統編，無則空字串",
@@ -1439,8 +1443,9 @@
 }
 規則：
 1. 若看到民國年（如 115/12/09），請務必轉成西元年（2026-12-09）。
-2. category 必須嚴格從提供的分類清單中挑選最相近的一項。
-3. 若照片中沒有可辨識的收據，回傳 {"error": "照片中找不到收據或發票"}。${qrHint}`;
+2. category 必須嚴格從提供的分類清單中挑選最相近的一項。${giftRule}
+4. 【付款方式 (account) 判斷】請檢視收據／交易明細上的付款字樣：出現信用卡／VISA／Master／JCB／卡號末四碼／授權碼／簽帳單→選「信用卡」；出現 LINE Pay／街口／全支付／Apple Pay／Google Pay／悠遊付／一卡通／行動支付→選「行動支付」；出現現金／收現／找零→選「現金」；出現轉帳／匯款／ATM→選「銀行轉帳」；若照片未印出任何付款方式資訊，則填寫帳戶清單第一項「${defaultAcc}」。
+5. 若照片中沒有可辨識的收據，回傳 {"error": "照片中找不到收據或發票"}。${qrHint}`;
   }
 
   function normalizeAiReceiptItem(raw, qrResult, isSingleItem) {
