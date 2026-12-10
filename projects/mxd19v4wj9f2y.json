@@ -120,8 +120,34 @@
       "note": "Agoda 1798127014",
       "source": "import",
       "updatedAt": 1796633627361
+    },
+    {
+      "id": "mxgvzk04q5grx",
+      "date": "2026-02-03",
+      "time": "13:10",
+      "category": "禮品",
+      "item": "柯達 CHARMERA 相機",
+      "currency": "JPY",
+      "amount": 5480,
+      "paid": "已付",
+      "note": "柯達 CHARMERA 相機單品・現金",
+      "source": "receipt",
+      "updatedAt": 1796866612995
+    },
+    {
+      "id": "mxgvzk04j94du",
+      "date": "2026-02-03",
+      "time": "18:01",
+      "category": "阿比",
+      "item": "ユザワヤ 毛線等手工藝品 共11件",
+      "currency": "JPY",
+      "amount": 7223,
+      "paid": "已付",
+      "note": "毛線10件、購物袋1件・信用卡",
+      "source": "receipt",
+      "updatedAt": 1796866612995
     }
   ],
   "created": 1796633627360,
-  "updated": 1796633627361
+  "updated": 1796866612996
 }
