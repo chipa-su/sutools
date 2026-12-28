@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" id="app-fonts" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=LXGW+WenKai+TC:wght@400&family=Noto+Sans+TC:wght@400;500;700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,450,0,0" />
-  <link rel="stylesheet" id="app-css-link" href="./app.css?v=1.5.0" />
+  <link rel="stylesheet" id="app-css-link" href="./app.css?v=1.10.0" />
 </head>
 <body>
 
@@ -89,9 +89,10 @@
   <div class="pop" id="pop" hidden role="dialog" aria-label="詞彙詳情"></div>
   <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
-  <!-- 集中式金鑰保險箱 + Gemini / GitHub Private Repo 平台層 + 主程式 -->
-  <script src="../assets/js/vault.js?v=1.5.0"></script>
-  <script src="./byok-shim.js?v=1.5.0"></script>
-  <script src="./app.js?v=1.5.0"></script>
+  <!-- 集中式金鑰保險箱 + 全站 Gemini 模型註冊表 + 平台層 + 主程式 -->
+  <script src="../assets/js/vault.js?v=1.10.0"></script>
+  <script src="../assets/js/gemini-models.js?v=1.10.0"></script>
+  <script src="./byok-shim.js?v=1.10.0"></script>
+  <script src="./app.js?v=1.10.0"></script>
 </body>
 </html>

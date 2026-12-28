@@ -335,6 +335,7 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
     .toast.is-error { background: var(--accent-danger); }
+    #model-input option { color: #17233B; background: #FFFFFF; }
   </style>
 </head>
 <body>
@@ -362,11 +363,7 @@
         <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:var(--radius-sm);padding:4px 10px;">
           <span class="material-symbols-outlined" style="font-size:17px;color:#66D9E8;">neurology</span>
           <select id="model-input" aria-label="選擇 Gemini 辨識引擎" style="background:transparent;border:none;color:var(--board-text);font-size:13px;font-weight:600;font-family:var(--font-mono);outline:none;cursor:pointer;">
-            <option value="gemini-4-hydrogen" style="color:#17233B;">gemini-4-hydrogen (最新主力/含免費)</option>
-            <option value="gemini-4-neon" style="color:#17233B;">gemini-4-neon (最新進階/付費)</option>
-            <option value="gemini-2.5-flash" style="color:#17233B;">gemini-2.5-flash (穩定經典)</option>
-            <option value="gemini-2.5-flash-lite" style="color:#17233B;">gemini-2.5-flash-lite (極速輕量)</option>
-            <option value="gemini-2.5-pro" style="color:#17233B;">gemini-2.5-pro (高精準推理)</option>
+            <option value="gemini-helium" style="color:#17233B;">gemini-helium (最新主力/含免費)</option>
           </select>
         </div>
         <a href="../" class="header-btn">
@@ -447,8 +444,9 @@
     <span id="toast-text">已完成操作</span>
   </div>
 
-  <!-- 引入工具箱共用 BYOK 金鑰保險箱模組 -->
-  <script src="../assets/js/vault.js?v=1.2.0"></script>
+  <!-- 引入工具箱共用 BYOK 金鑰保險箱與全站 Gemini 模型集中管理模組 -->
+  <script src="../assets/js/vault.js?v=1.10.0"></script>
+  <script src="../assets/js/gemini-models.js?v=1.10.0"></script>
   <script>
     (function () {
       'use strict';
@@ -491,9 +489,19 @@
         return (window.SuVault && window.SuVault.getKey(VAULT_KEY_NAME)) || '';
       }
 
+      // 共用 Gemini 模型選單綁定（含舊模型自動無痛遷移與跨分頁同步）
+      const GEMINI_REG = window.SuGeminiModels;
+      const modelBinding = (GEMINI_REG && GEMINI_REG.bindSelect)
+        ? GEMINI_REG.bindSelect(modelInput, MODEL_STORAGE_KEY, {
+            optionColor: '#17233B',
+            onChange: function (nextModel) {
+              showToast('已切換辨識引擎為 ' + nextModel);
+            }
+          })
+        : null;
+
       function loadApiKeyConfig() {
         const key = getSharedApiKey();
-        const savedModel = localStorage.getItem(MODEL_STORAGE_KEY) || 'gemini-2.5-flash';
 
         if (key) {
           vaultStatusText.textContent = '已連動首頁金鑰';
@@ -507,15 +515,10 @@
           vaultStatusBadge.style.color = '#FFD8A8';
         }
 
-        if (savedModel && [...modelInput.options].some(o => o.value === savedModel)) {
-          modelInput.value = savedModel;
+        if (modelBinding) {
+          modelBinding.syncFromStorage();
         }
       }
-
-      modelInput.addEventListener('change', () => {
-        localStorage.setItem(MODEL_STORAGE_KEY, modelInput.value);
-        showToast('已切換辨識引擎為 ' + modelInput.value);
-      });
 
       // 當使用者在首頁分頁更新金鑰保險箱時，此分頁即時自動同步狀態！
       window.addEventListener('storage', () => loadApiKeyConfig());
@@ -707,7 +710,9 @@
       }
 
       async function recognizeReceipt(base64Data, qrResult, apiKey, modelName) {
-        const useModel = (modelName || 'gemini-2.5-flash').trim();
+        const useModel = (GEMINI_REG && GEMINI_REG.resolve)
+          ? GEMINI_REG.resolve(modelName)
+          : (String(modelName || '').trim() === 'gemini-helium' ? 'gemini-helium' : 'gemini-helium');
         try {
           const base64Content = base64Data.split(',')[1];
           let prompt = '';
@@ -772,10 +777,11 @@
           }
 
           const data = await response.json();
-          let text = '[]';
-          if (data.candidates?.[0]?.content?.parts?.[0]?.text) {
-            text = data.candidates[0].content.parts[0].text;
-          }
+          // 自動濾除思考型模型 thought: true 段落，僅取正式 JSON 回答
+          const extractedText = (GEMINI_REG && GEMINI_REG.extractResponseText)
+            ? GEMINI_REG.extractResponseText(data)
+            : (data.candidates?.[0]?.content?.parts || []).filter(p => !p?.thought).map(p => p?.text || '').join('');
+          const text = extractedText || '[]';
 
           const arrayMatch = text.match(/\[[\s\S]*\]/);
           const objectMatch = text.match(/\{[\s\S]*\}/);

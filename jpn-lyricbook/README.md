@@ -25,7 +25,7 @@
    - 因商業歌曲歌詞具有著作權，此資料儲存庫必須維持 **Private**。
 2. **在工具箱首頁設定金鑰（一次設定全站共用）**
    - 回到「蘇的工具箱」首頁 → 右上角 **「🔑 金鑰保險箱 (BYOK)」**：
-     - **`gemini_api_key`**：填入 Google AI Studio 金鑰（支援 `gemini-4-hydrogen` / `gemini-4-neon` / `gemini-2.5-*`）。
+     - **`gemini_api_key`**：填入 Google AI Studio 金鑰（由全站共用 `assets/js/gemini-models.js` 集中管理，支援 `gemini-helium`、`gemini-4-neon`、`gemini-4-carbon`、`gemini-3.8-flash`、`gemini-3.5-flash-lite`；預設歌詞翻譯解析用 `gemini-4-neon`、查單字造句用 `gemini-helium`）。
      - **`github_sync_token`**：填入 GitHub Fine-grained PAT（`Only select repositories` 複選 `sutools` 與 `lyrics-data`，權限僅開 `Contents: Read and write`）。
 3. **驗證連線與匯入既有備份**
    - 打開本頁後，點右上角 **「連線與引擎」** → 按 **「測試連線」** 確認 Gemini 與 Private Repo 皆為 ✓。

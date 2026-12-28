@@ -33,15 +33,15 @@
 | 工具 / 資源名稱 | 目前實際標準路徑 (As-Is Reality) | 原始舊路徑 (Historical Origin) | 狀態與備註 |
 | :--- | :--- | :--- | :--- |
 | **主入口首頁與設定** | `index.html`, `data/tools.json` | *(全新建置)* | 深藍專業儀表板風 + Google Material Icons |
-| **共用樣式與核心引擎** | `assets/css/dashboard.css`, `assets/js/portal.js`, `assets/js/vault.js` | *(全新建置)* | 含零 `innerHTML` 渲染引擎與 BYOK 金鑰保險箱 |
+| **共用樣式與核心引擎** | `assets/css/dashboard.css`, `assets/js/portal.js`, `assets/js/vault.js`, `assets/js/gemini-models.js` | *(全新建置)* | 含零 `innerHTML` 渲染引擎、BYOK 金鑰保險箱與全站 Gemini 模型集中註冊表 |
 | **本地伺服器與腳本** | `server.js`, `start-server.ps1/.bat`, `stop-server.ps1/.bat` | *(全新建置)* | 本地 `http://127.0.0.1:8080` |
 | **行程規劃板 (主程式)** | `trip-planner/index.html` | `旅行計畫表/index.html` | v6.0 版，已完成紅隊 XSS 跳脫修補 |
 | **行程規劃板 (匯入樣板)** | `trip-planner/template-london-35-v4.xlsx` | `旅行計畫表/行程事件匯入樣板_倫敦35點_v4.xlsx` | 倫敦 35 點行程匯入樣板 |
 | **行程規劃板 (舊版備份)** | `trip-planner/_archive/trip-board-v4.html`, `v5.html`, `v6.html` | `旅行計畫表/行程規劃板_v4~v6.html` | 歷史版本歸檔保存 |
 | **旅費記帳 (主程式與 PWA)** | `trip-expense/index.html`, `manifest.webmanifest`, `exceljs.min.js`, `template.xlsx`, `README.md` | `trip-expense-app/` | 深藍專業儀表板風 + 串接 `vault.js` (Gemini BYOK + GitHub `trip-expense-data` 分支雲端同步) + 離線按需 ExcelJS |
-| **個人日常記帳 (主程式與 PWA)** | `personal-ledger/index.html`, `app.css`, `app.js`, `manifest.webmanifest`, `vendor/jsQR.min.js`, `github-action-template/fetch-invoice-lottery.yml`, `icon-*.png` | *(全新建置)* | 深藍儀表板 PWA + 內／外帳與自訂分類 + 本地 `jsQR` / Gemini AI 辨識 + 財政部三合一對獎（執行業務統編可領獎）+ 私有 Repo `su-private-data` 按月同步（1600px/Q0.8 憑證圖、500MB 容量提醒）+ 帶圖 ExcelJS 匯出 |
+| **個人日常記帳 (主程式與 PWA)** | `personal-ledger/index.html`, `app.css`, `app.js`, `manifest.webmanifest`, `vendor/jsQR.min.js`, `github-action-template/fetch-invoice-lottery.yml`, `icon-*.png` | *(全新建置)* | 深藍儀表板 PWA + 內／外帳與自訂分類 + 本地 `jsQR` / 集中式 `gemini-models.js` AI 辨識 + 財政部對獎（本地智慧解析優先、執行業務統編可領獎）+ 私有 Repo `su-private-data` 按月同步（1280px/Q0.8 憑證圖、500MB 容量提醒）+ 單檔雙分頁超連結 ExcelJS 匯出 |
 | **語言學習 (次主題入口)** | `learning-language/index.html`, `learning-language/topics.json` | *(全新建置)* | 選擇日文歌詞對讀簿與日文/英文會話手冊之次主題卡片頁（3 主題） |
-| **日文歌詞對讀簿 (BYOK AI)** | `jpn-lyricbook/index.html`, `app.css`, `byok-shim.js`, `app.js`, `vendor/`, `README.md` | `JPN-LyricBook/` | 次主題卡片 1；嚴格 CSP + 串接 `vault.js` (Gemini 4 + GitHub Private Repo `lyrics-data`) + 離線 PDF 套件；`jpn-lyricbook/data/` 已排除版控與 HTTP 存取 |
+| **日文歌詞對讀簿 (BYOK AI)** | `jpn-lyricbook/index.html`, `app.css`, `byok-shim.js`, `app.js`, `vendor/`, `README.md` | `JPN-LyricBook/` | 次主題卡片 1；嚴格 CSP + 串接 `vault.js` 與 `gemini-models.js`（歌詞解析預設 `gemini-4-neon`／查單字預設 `gemini-helium` + GitHub Private Repo `lyrics-data`）+ 離線 PDF 套件；`jpn-lyricbook/data/` 已排除版控與 HTTP 存取 |
 | **冬季旅遊日文手冊** | `learning-language/japanese.html` | `旅遊日文/旅遊日文.html` | 次主題卡片 2 |
 | **美東旅遊英文手冊** | `learning-language/english.html` | `旅遊日文/旅遊英文.html` | 次主題卡片 3 |
 | **AI Skill 檔案** | `_skills/gemini-code-1795498926267.md` | `旅遊日文/gemini-code-1795498926267.md` | 獨立 Skill 資料夾 |

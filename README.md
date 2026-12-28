@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)
 
 ---
 
@@ -35,7 +35,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.6.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽（7 張工具卡）、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 三金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
 | **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.0` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
-| **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援日本多張收據拍照由 Gemini AI（含 4-Hydrogen / 4-Neon）拆卡辨識、GitHub 獨立分支跨裝置同步、下載最新版 Excel 與結案清理雲端資料 |
+| **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援日本多張收據拍照由集中式 Gemini AI（預設 `gemini-helium`、支援 `4-neon`／`4-carbon`）拆卡辨識、GitHub 獨立分支跨裝置同步、下載最新版 Excel 與結案清理雲端資料 |
 | **個人日常記帳** | [`/personal-ledger/`](personal-ledger/index.html) | `BYOK PWA` | **新分頁** | `savings` | 日常與執行業務記帳 PWA，支援合併式多區間導覽（1個月／2個月／半年／1年）、清爽 `內帳 / 外帳` 切換、10 類可編修分類獨立預設內外帳與專屬配色、本地 `jsQR` ＋ Gemini AI 批次「拍發票」拆卡、財政部對獎（本地智慧解析優先＋僅列中獎發票）、私有 Repo 同步（1280px/Q0.8 憑證與 500MB 容量提醒）與單檔雙分頁點擊放大原圖 Excel 匯出 |
 | **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `3 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含三張開啟新分頁之主題卡：<br/>• [日文歌詞對讀簿 (`../jpn-lyricbook/`)](jpn-lyricbook/index.html) — BYOK Gemini AI 歌詞分詞、假名、羅馬拼音、詞性、生字簿 N5 例句與 Private Repo 同步<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
 | **純淨網頁列印** | [`/web-print/`](web-print/index.html) | `v2.2` | **新分頁** | `print` | 多通道正文擷取、1:1 A4 分頁格線模擬與無干擾列印。工具頂部內建活文件導覽按鈕（保留於主目錄）：<br/>• [互動操作說明 (`guide.html`)](web-print/guide.html)<br/>• [版本演進日誌 (`history.html`)](web-print/history.html) |
@@ -69,7 +69,8 @@ tools/
 │   │   └── dashboard.css               # 深藍專業儀表板共用樣式表
 │   └── js/
 │       ├── portal.js                   # 資料驅動卡片渲染、分類篩選與搜尋引擎 (Zero-innerHTML)
-│       └── vault.js                    # 本地 API Key 保險箱模組 (BYOK 資安防護)
+│       ├── vault.js                    # 本地 API Key 保險箱模組 (BYOK 資安防護)
+│       └── gemini-models.js            # 全站共用 Gemini 模型集中管理註冊表（單一真相來源＋自動遷移＋思考濾除）
 ├── data/
 │   └── tools.json                      # 【主入口註冊表】首頁所有工具卡片設定
 ├── _skills/                            # 【AI Skills 與開發提示詞專區】
@@ -130,7 +131,8 @@ tools/
 │       ├── plan_personal_ledger_mvp.md
 │       ├── plan_personal_ledger_ui_revamp.md
 │       ├── plan_personal_ledger_v18_enhancements.md
-│       └── plan_personal_ledger_v19_ui_polish.md
+│       ├── plan_personal_ledger_v19_ui_polish.md
+│       └── plan_gemini_models_unification.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -144,6 +146,12 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-28 (v1.10.0)**：
+  - **全站 Gemini 模型集中管理與最新世代全面升級**（詳見 [`doc/dev/plan_gemini_models_unification.md`](doc/dev/plan_gemini_models_unification.md)）：
+    1. **建立全站單一真相來源 [`assets/js/gemini-models.js`](assets/js/gemini-models.js)**（`window.SuGeminiModels`）：日後 Google 發布或迭代 Gemini 模型，全站僅需修改此 1 檔即可同步更新 5 支 BYOK AI 工具。
+    2. **全面升級最新 2026/12 官方模型清單**：`gemini-helium`（最新主力／取代 Hydrogen／含免費）、`gemini-4-neon`（進階深度推理／付費）、`gemini-4-carbon`（旗艦重度推理／付費）、`gemini-3.8-flash`（均衡高速／取代 2.5 Pro／含免費）、`gemini-3.5-flash-lite`（極速輕量／取代 2.5 Flash 系列／含免費），並內建舊版 `localStorage` 設定無痛自動遷移對照表。
+    3. **日文歌詞對讀簿 (`jpn-lyricbook`) 雙層預設分離**：歌詞翻譯與結構解析主力模型預設採用進階模型 **`gemini-4-neon`**，查單字與 N5 例句快速模型預設採用高速主力 **`gemini-helium`**，並透過 `modelSchemaVer: 2` 一次性平滑升級舊版預設、完整保留使用者後續手動調整。
+    4. **統一修補思考型模型回應解析與跨分頁同步**：5 支 BYOK 工具（`personal-ledger`、`trip-expense`、`jpn-lyricbook`、`invoice-scanner`、`copier-counter`）全面改用 `SuGeminiModels.extractResponseText()` 自動濾除 `thought: true` 段落（同步修補舊版 `invoice-scanner`、`copier-counter`、`trip-expense` 解析隱患），並完成跨模型（Flash）紅隊審計（0 Blocker）與全數 4 Medium / 4 Low 修補（防截斷草稿誤解析、降級載入失敗不覆寫使用者偏好、全站跨分頁選單同步與深色模式 `<option>` 配色保護）。
 - **2026-12-10 (v1.9.1)**：
   - **「個人日常記帳 (`personal-ledger`)」AI 分類與付款方式辨識規則強化**（詳見 [`doc/dev/plan_personal_ledger_v19_ui_polish.md`](doc/dev/plan_personal_ledger_v19_ui_polish.md)）：
     1. 於 Gemini 收據辨識 Prompt 加入**生活用品歸類規則**：非外帳報帳範圍之日常／生活用品優先設定標籤為「**禮品**」。

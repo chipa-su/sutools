@@ -13,13 +13,19 @@
   'use strict';
 
   const P = 'lyricbook.byok.';
-  const ALLOWED_MODELS = [
-    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（主力推薦・支援免費層級）' },
-    { id: 'gemini-4-neon', label: 'Gemini 4 Neon（進階深度推理・付費層級）' },
-    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash（均衡高速）' },
-    { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite（輕量極速・適合查字造句）' },
-    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro（高精度長文）' }
-  ];
+  const MODEL_SCHEMA_VER = 2; // v2：歌詞翻譯解析預設採進階模型 (gemini-4-neon)，查單字造句採快速主力 (gemini-helium)
+  const GEMINI_REG = window.SuGeminiModels;
+  const DEFAULT_MAIN_MODEL = (GEMINI_REG && GEMINI_REG.DEFAULTS && GEMINI_REG.DEFAULTS.lyricMain) || 'gemini-4-neon';
+  const DEFAULT_QUICK_MODEL = (GEMINI_REG && GEMINI_REG.DEFAULTS && GEMINI_REG.DEFAULTS.lyricQuick) || 'gemini-helium';
+  const ALLOWED_MODELS = (GEMINI_REG && GEMINI_REG.getModels)
+    ? GEMINI_REG.getModels()
+    : [
+        { id: 'gemini-helium', label: 'Gemini Helium（最新主力・取代 Hydrogen・含免費層級）' },
+        { id: 'gemini-4-neon', label: 'Gemini 4 Neon（進階深度推理・推薦用於歌詞翻譯解析・付費層級）' },
+        { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon（旗艦重度推理・最高精度・付費層級）' },
+        { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（均衡高速・取代 2.5 Pro・含免費層級）' },
+        { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite（極速輕量・取代 2.5 Flash・含免費層級）' }
+      ];
   const VALID_MODEL_IDS = new Set(ALLOWED_MODELS.map(m => m.id));
   const SAFE_GH_NAME = /^(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}$/;
   const SAFE_GH_BRANCH = /^(?!\.{1,2}$)[A-Za-z0-9_./-]{1,100}$/;
@@ -37,8 +43,8 @@
   ['ak', 'gh'].forEach(k => { ls.del(P + k); ss.del(P + k); });
 
   const DEF = {
-    model: 'gemini-4-hydrogen',
-    quickModel: 'gemini-4-hydrogen',
+    model: DEFAULT_MAIN_MODEL,
+    quickModel: DEFAULT_QUICK_MODEL,
     owner: 'chipa-su',
     repo: 'lyrics-data',
     branch: 'main',
@@ -54,25 +60,41 @@
   }
 
   function cleanModel(m, fallback) {
+    if (GEMINI_REG && GEMINI_REG.resolve) {
+      return GEMINI_REG.resolve(m, fallback);
+    }
     const v = String(m || '').trim();
     return VALID_MODEL_IDS.has(v) ? v : fallback;
   }
 
   function loadCfg() {
-    const raw = ls.get(P + 'cfg') || {};
+    const parsed = ls.get(P + 'cfg');
+    const raw = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
     const owner = SAFE_GH_NAME.test(raw.owner || '') ? String(raw.owner).trim() : DEF.owner;
     const repo = SAFE_GH_NAME.test(raw.repo || '') ? String(raw.repo).trim() : DEF.repo;
     const branch = (SAFE_GH_BRANCH.test(raw.branch || '') && !String(raw.branch).includes('..'))
       ? String(raw.branch).trim()
       : DEF.branch;
-    return {
-      model: cleanModel(raw.model, DEF.model),
+    const parsedVer = Number(raw.modelSchemaVer);
+    const isLegacySchema = !Number.isFinite(parsedVer) || parsedVer < MODEL_SCHEMA_VER;
+    // 若舊設定仍停在舊版預設 gemini-4-hydrogen 且未升級至 v2，平滑升級「歌詞翻譯解析」主力模型為新版進階預設 (gemini-4-neon)
+    const rawMain = (isLegacySchema && (!raw.model || raw.model === 'gemini-4-hydrogen'))
+      ? DEF.model
+      : raw.model;
+    const resolved = {
+      model: cleanModel(rawMain, DEF.model),
       quickModel: cleanModel(raw.quickModel, DEF.quickModel),
       owner,
       repo,
       branch,
-      dir: cleanDir(raw.dir) || DEF.dir
+      dir: cleanDir(raw.dir) || DEF.dir,
+      modelSchemaVer: MODEL_SCHEMA_VER
     };
+    // 僅於共用模型註冊表成功載入時才寫回遷移結果，避免暫時載入失敗誤覆寫既有偏好
+    if (GEMINI_REG && Object.keys(raw).length > 0 && (isLegacySchema || raw.model !== resolved.model || raw.quickModel !== resolved.quickModel)) {
+      ls.set(P + 'cfg', resolved);
+    }
+    return resolved;
   }
 
   const cfg = loadCfg();
@@ -455,12 +477,13 @@
       };
     }
 
-    const parts = Array.isArray(cand?.content?.parts) ? cand.content.parts : [];
     // 濾除思考型模型之內部推理段落 (thought: true)，僅保留正式回答
-    let text = parts.filter(p => typeof p?.text === 'string' && !p.thought).map(p => p.text).join('');
-    if (!text && parts.length) {
-      text = parts.filter(p => typeof p?.text === 'string').map(p => p.text).join('');
-    }
+    const text = (GEMINI_REG && GEMINI_REG.extractResponseText)
+      ? GEMINI_REG.extractResponseText(j)
+      : (() => {
+          const parts = Array.isArray(cand?.content?.parts) ? cand.content.parts : [];
+          return parts.filter(p => typeof p?.text === 'string' && !p.thought).map(p => p.text).join('');
+        })();
     try { opts.onText?.({ text, delta: text }); } catch {}
     return { text, truncated: cand?.finishReason === 'MAX_TOKENS' };
   }
@@ -582,15 +605,16 @@
       </div>
 
       <div class="exp-opt">
-        <b>2. Google Gemini 辨識引擎</b>
+        <b>2. Google Gemini 辨識引擎（由全站共用註冊表集中管理）</b>
         <div class="two">
-          <label>歌詞分析主力模型
+          <label>歌詞翻譯與結構解析主力模型
             <select id="bk-m1">${modelOptionsHtml(cfg.model)}</select>
           </label>
           <label>查單字與 N5 例句快速模型
             <select id="bk-m2">${modelOptionsHtml(cfg.quickModel)}</select>
           </label>
         </div>
+        <p class="note">歌詞翻譯解析預設採用進階模型（${esc(DEF.model)}），查單字造句預設採用高速主力（${esc(DEF.quickModel)}）；若使用免費 API Key，可將主力模型改選為 Gemini Helium 或 Gemini 3.8 Flash。</p>
       </div>
 
       <div class="exp-opt">
@@ -645,7 +669,8 @@
       owner,
       repo,
       branch,
-      dir: cleanDir(val('bk-dir')) || DEF.dir
+      dir: cleanDir(val('bk-dir')) || DEF.dir,
+      modelSchemaVer: MODEL_SCHEMA_VER
     };
   }
 
@@ -687,7 +712,7 @@
           if (miss.length) {
             items.push({
               cls: 'conn-result-warn',
-              text: `△ Gemini：金鑰有效！所選模型（${miss.join('、')}）未出現在清單前 100 筆（若帳號支援仍可直接呼叫，或改選 Gemini 2.5 系列）。`
+              text: `△ Gemini：金鑰有效！所選模型（${miss.join('、')}）未出現在清單前 100 筆（若帳號支援仍可直接呼叫，或改選 Gemini Helium / 3.8 Flash）。`
             });
           } else {
             items.push({ cls: 'conn-result-ok', text: `✓ Gemini：金鑰有效，已確認支援 ${c.model}。` });
@@ -805,11 +830,16 @@
       else if (btn.id === 'bk-clear-cache') clearLocalCache();
     });
 
-    // 跨分頁即時監聽首頁 SuVault 金鑰變化
+    // 跨分頁即時監聽首頁 SuVault 金鑰變化與同工具引擎設定更新
     window.addEventListener('storage', e => {
       if (e.key && (e.key.startsWith('su_toolbox_vault_') || e.key === 'gemini_api_key')) {
         refreshHeaderBadges();
         window.dispatchEvent(new CustomEvent('lb-vault-changed'));
+      }
+      if (e.key === P + 'cfg') {
+        const nextCfg = loadCfg();
+        cfg.model = nextCfg.model;
+        cfg.quickModel = nextCfg.quickModel;
       }
     });
   });

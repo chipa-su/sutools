@@ -575,11 +575,7 @@
         <div class="model-wrap" title="選擇 Google Gemini 辨識引擎">
           <span class="material-symbols-outlined">neurology</span>
           <select id="model-select" aria-label="選擇 Gemini 辨識引擎">
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen (最新主力/含免費)</option>
-            <option value="gemini-4-neon">gemini-4-neon (最新進階/付費)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash (穩定經典)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (極速輕量)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (高精準推理)</option>
+            <option value="gemini-helium">gemini-helium (最新主力/含免費)</option>
           </select>
         </div>
         <a href="../" class="header-btn" title="返回蘇的工具箱首頁">
@@ -599,22 +595,21 @@
   <input type="file" id="xlsxInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
   <input type="file" id="tplInput" accept=".xlsx" hidden />
 
-  <!-- 共用 BYOK 金鑰保險箱模組 -->
-  <script src="../assets/js/vault.js?v=1.4.0"></script>
+  <!-- 共用 BYOK 金鑰保險箱與全站 Gemini 模型集中管理模組 -->
+  <script src="../assets/js/vault.js?v=1.10.0"></script>
+  <script src="../assets/js/gemini-models.js?v=1.10.0"></script>
   <script>
   'use strict';
 
   /* ================= 基本設定 ================= */
-  const APP_VER = '1.4.0';
+  const APP_VER = '1.10.0';
   const MAX_PHOTOS = 5;
-  const DEFAULT_MODEL = 'gemini-4-hydrogen';
-  const ALLOWED_MODELS = [
-    'gemini-4-hydrogen',
-    'gemini-4-neon',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-pro'
-  ];
+  const GEMINI_REG = window.SuGeminiModels;
+  const DEFAULT_MODEL = (GEMINI_REG && GEMINI_REG.DEFAULTS && GEMINI_REG.DEFAULTS.standard) || 'gemini-helium';
+  const ALLOWED_MODELS = (GEMINI_REG && GEMINI_REG.getAllowedIds) ? GEMINI_REG.getAllowedIds() : [DEFAULT_MODEL];
+  function resolveGeminiModel(m) {
+    return (GEMINI_REG && GEMINI_REG.resolve) ? GEMINI_REG.resolve(m, DEFAULT_MODEL) : (ALLOWED_MODELS.includes(m) ? m : DEFAULT_MODEL);
+  }
   const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
 
   // GitHub Repo 獨立資料分支雲端同步設定（不干擾 main 程式碼分支與 GitHub Pages 重建）
@@ -775,8 +770,20 @@
     }
   }
 
-  window.addEventListener('storage', () => { refreshVaultBadge(); render(); });
-  window.addEventListener('focus', () => { refreshVaultBadge(); });
+  function syncModelSelectFromPrefs() {
+    const sel = $('#model-select');
+    if (sel) sel.value = Prefs.get().model;
+  }
+
+  window.addEventListener('storage', e => {
+    refreshVaultBadge();
+    if (!e.key || e.key === 'te-settings') syncModelSelectFromPrefs();
+    render();
+  });
+  window.addEventListener('focus', () => {
+    refreshVaultBadge();
+    syncModelSelectFromPrefs();
+  });
 
   /* ================= 儲存（IndexedDB + 非機密偏好設定） ================= */
   const DB = {
@@ -829,18 +836,23 @@
   const Prefs = {
     get() {
       try {
-        const raw = JSON.parse(localStorage.getItem('te-settings') || '{}');
-        if (raw && (raw.keys || raw.bases || raw.provider)) {
+        const parsed = JSON.parse(localStorage.getItem('te-settings') || '{}');
+        const raw = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        const resolvedModel = resolveGeminiModel(raw.model);
+        const needsClean = Boolean(raw.keys || raw.bases || raw.provider);
+        // 僅於共用模型註冊表成功載入時才回寫遷移結果，避免暫時載入失敗誤洗使用者既有偏好
+        const needsMigrate = Boolean(GEMINI_REG && raw.model && raw.model !== resolvedModel);
+        if (needsClean || needsMigrate) {
           const clean = {
             lastProject: raw.lastProject || null,
-            model: ALLOWED_MODELS.includes(raw.model) ? raw.model : DEFAULT_MODEL
+            model: resolvedModel
           };
           localStorage.setItem('te-settings', JSON.stringify(clean));
           return clean;
         }
         return {
           lastProject: raw.lastProject || null,
-          model: ALLOWED_MODELS.includes(raw.model) ? raw.model : DEFAULT_MODEL
+          model: resolvedModel
         };
       } catch (e) {
         return { lastProject: null, model: DEFAULT_MODEL };
@@ -850,7 +862,7 @@
       const next = Object.assign(this.get(), patch);
       localStorage.setItem('te-settings', JSON.stringify({
         lastProject: next.lastProject || null,
-        model: ALLOWED_MODELS.includes(next.model) ? next.model : DEFAULT_MODEL
+        model: resolveGeminiModel(next.model)
       }));
     }
   };
@@ -1960,7 +1972,7 @@
   async function callGemini(img, userText, sys) {
     const key = getGeminiKey();
     if (!key) throw new Error('尚未設定 Gemini API Key，請先至工具箱首頁右上角「金鑰保險箱」設定。');
-    const model = $('#model-select').value || DEFAULT_MODEL;
+    const model = resolveGeminiModel($('#model-select').value);
     const parts = [];
     if (img) parts.push({ inline_data: { mime_type: 'image/jpeg', data: img } });
     parts.push({ text: userText });
@@ -1994,7 +2006,10 @@
     }
     if (!data) throw new Error('伺服器回傳了非 JSON 格式的內容');
 
-    return (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('');
+    // 使用全站共用解析器濾除思考型模型（Gemini Helium / 4 Neon / 4 Carbon）內部 thought 段落
+    return (GEMINI_REG && GEMINI_REG.extractResponseText)
+      ? GEMINI_REG.extractResponseText(data)
+      : (data.candidates?.[0]?.content?.parts || []).filter(x => !x?.thought).map(x => x?.text || '').join('');
   }
 
   function parseJson(text) {
@@ -2840,7 +2855,11 @@
   /* ================= 啟動初始化 ================= */
   (async function init() {
     const pref = Prefs.get();
-    $('#model-select').value = pref.model;
+    if (GEMINI_REG && GEMINI_REG.populateSelect) {
+      GEMINI_REG.populateSelect($('#model-select'), { selected: pref.model, fallback: DEFAULT_MODEL });
+    } else {
+      $('#model-select').value = pref.model;
+    }
     refreshVaultBadge();
 
     await DB.open();

@@ -15,7 +15,7 @@
 ## 首次使用（BYOK 金鑰與雲端同步設定）
 
 1. 先於「蘇的工具箱 / SU's TOOLBOX」首頁右上角開啟 **金鑰保險箱 (BYOK)**：
-   - 設定 **`gemini_api_key`**：供收據照片 AI 辨識使用（支援最新 `gemini-4-hydrogen`、`gemini-4-neon` 及 `gemini-2.5` 系列）。
+   - 設定 **`gemini_api_key`**：供收據照片 AI 辨識使用（由全站共用 `assets/js/gemini-models.js` 集中管理，預設最新 `gemini-helium`，並支援 `gemini-4-neon`、`gemini-4-carbon`、`gemini-3.8-flash`、`gemini-3.5-flash-lite`）。
    - 設定 **`github_sync_token`**（選用，啟用跨裝置寫入／刪除雲端）：至 GitHub 建立一把 **Fine-grained Personal Access Token**，Repository access 選 **Only select repositories → `sutools`**，Permissions 僅勾選 **Contents: Read and write** 即可。
 2. iPhone 使用者可用 Safari 開啟本頁 → 分享 → **加入主畫面**，之後從桌面圖示開啟即可像原生 App 般使用（同網域下自動共享首頁設定之金鑰）。
 

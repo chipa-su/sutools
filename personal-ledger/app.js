@@ -1,5 +1,5 @@
 /**
- * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.9.1)
+ * 蘇的工具箱 / 個人日常記帳 (personal-ledger/app.js v1.10.0)
  * -------------------------------------------------------------------------
  * 設計與架構特色（對齊 DESIGN.md 4.3 手機優先 PWA 清爽儀表板規範）：
  * 1. 清爽單欄儀表板（720px）＋ 全圓角膠囊標籤 ＋ 1個月/2個月/半年/1年多區間檢視 ＋ 底部懸浮「拍發票」FAB。
@@ -13,7 +13,9 @@
   'use strict';
 
   /* ==================== 常數與預設資料 ==================== */
-  const APP_VERSION = '1.9.1';
+  const APP_VERSION = '1.10.0';
+  const GEMINI_REG = window.SuGeminiModels;
+  const DEFAULT_GEMINI_MODEL = (GEMINI_REG && GEMINI_REG.DEFAULTS && GEMINI_REG.DEFAULTS.standard) || 'gemini-helium';
   const DB_NAME = 'su_personal_ledger_db';
   const DB_VERSION = 1;
   const VAULT_GEMINI_KEY = 'gemini_api_key';
@@ -1372,7 +1374,10 @@
       throw new Error('請先至首頁右上角【金鑰保險箱 (BYOK)】設定 gemini_api_key！');
     }
     const modelSel = $('#model-select');
-    const model = (modelSel ? modelSel.value : 'gemini-4-hydrogen').trim() || 'gemini-4-hydrogen';
+    const rawModel = modelSel ? modelSel.value : DEFAULT_GEMINI_MODEL;
+    const model = (GEMINI_REG && GEMINI_REG.resolve)
+      ? GEMINI_REG.resolve(rawModel, DEFAULT_GEMINI_MODEL)
+      : (rawModel === DEFAULT_GEMINI_MODEL ? rawModel : DEFAULT_GEMINI_MODEL);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
     const res = await fetch(url, {
@@ -1398,9 +1403,11 @@
       const msg = (data && data.error && data.error.message) ? data.error.message : (rawText.slice(0, 140) || `HTTP ${res.status}`);
       throw new Error(`Gemini API 錯誤：${msg}`);
     }
-    const text = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts)
-      ? data.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('')
-      : '';
+    const text = (GEMINI_REG && GEMINI_REG.extractResponseText)
+      ? GEMINI_REG.extractResponseText(data)
+      : ((data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts)
+          ? data.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('')
+          : '');
     if (!text) throw new Error('Gemini 未回傳有效內容');
 
     const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
@@ -3796,9 +3803,14 @@
 
   /* ==================== 全域頂層事件委派（零 inline onclick） ==================== */
   function bindEvents() {
-    // 頂部 Gemini 模型記憶
+    // 頂部 Gemini 模型選單（集中式 SuGeminiModels 渲染、舊模型自動遷移與跨分頁記憶）
     const modelSel = $('#model-select');
-    if (modelSel) {
+    let modelBinding = null;
+    if (modelSel && GEMINI_REG && GEMINI_REG.bindSelect) {
+      modelBinding = GEMINI_REG.bindSelect(modelSel, MODEL_STORAGE_KEY, {
+        fallback: DEFAULT_GEMINI_MODEL
+      });
+    } else if (modelSel) {
       const savedModel = safeLocalGet(MODEL_STORAGE_KEY);
       if (savedModel && Array.from(modelSel.options).some(o => o.value === savedModel)) {
         modelSel.value = savedModel;
@@ -4259,6 +4271,9 @@
     window.addEventListener('storage', ev => {
       if (!ev.key || ev.key.startsWith('su_toolbox_vault_') || ev.key === 'gemini_api_key') {
         refreshVaultLinkState();
+      }
+      if (modelBinding && (!ev.key || ev.key === MODEL_STORAGE_KEY)) {
+        modelBinding.syncFromStorage();
       }
     });
     window.addEventListener('focus', refreshVaultLinkState);

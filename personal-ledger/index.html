@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,450,0,0" />
-  <link rel="stylesheet" href="./app.css?v=1.9.1" />
+  <link rel="stylesheet" href="./app.css?v=1.10.0" />
   <!-- 本地化 jsQR：離線直讀台灣電子發票 QR Code（無外部 CDN 風險） -->
   <script src="./vendor/jsQR.min.js" defer></script>
 </head>
@@ -46,11 +46,7 @@
         <div class="model-wrap" title="選擇 Google Gemini 辨識引擎">
           <span class="material-symbols-outlined">neurology</span>
           <select id="model-select" aria-label="選擇 Gemini 辨識引擎">
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen (最新主力/含免費)</option>
-            <option value="gemini-4-neon">gemini-4-neon (進階高精準)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash (穩定經典)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (極速輕量)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (高精準推理)</option>
+            <option value="gemini-helium">gemini-helium (最新主力/含免費)</option>
           </select>
         </div>
         <a href="../" class="header-btn" title="返回蘇的工具箱首頁">
@@ -81,8 +77,9 @@
   <input type="file" id="lotteryImgInput" class="sr-only-input" accept="image/*" />
   <input type="file" id="restoreJsonInput" class="sr-only-input" accept="application/json,.json" />
 
-  <!-- ── 共用 BYOK 金鑰保險箱模組與主程式 ───────────────── -->
-  <script src="../assets/js/vault.js?v=1.9.1"></script>
-  <script src="./app.js?v=1.9.1"></script>
+  <!-- ── 共用 BYOK 金鑰保險箱、Gemini 模型註冊表與主程式 ───── -->
+  <script src="../assets/js/vault.js?v=1.10.0"></script>
+  <script src="../assets/js/gemini-models.js?v=1.10.0"></script>
+  <script src="./app.js?v=1.10.0"></script>
 </body>
 </html>
