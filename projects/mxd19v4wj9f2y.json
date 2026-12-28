@@ -42,7 +42,8 @@
   ],
   "defaultCurrency": "JPY",
   "deletedIds": [
-    "mxgvzk04q5grx"
+    "mxgvzk04q5grx",
+    "mxgvzk04j94du"
   ],
   "rows": [
     {
@@ -122,21 +123,8 @@
       "note": "Agoda 1798127014",
       "source": "import",
       "updatedAt": 1796633627361
-    },
-    {
-      "id": "mxgvzk04j94du",
-      "date": "2026-02-03",
-      "time": "18:01",
-      "category": "阿比",
-      "item": "ユザワヤ 毛線等手工藝品 共11件",
-      "currency": "JPY",
-      "amount": 7223,
-      "paid": "已付",
-      "note": "毛線10件、購物袋1件・信用卡",
-      "source": "receipt",
-      "updatedAt": 1796866612995
     }
   ],
   "created": 1796633627360,
-  "updated": 1798444630030
+  "updated": 1798444640750
 }
