@@ -123,8 +123,34 @@
       "note": "Agoda 1798127014",
       "source": "import",
       "updatedAt": 1796633627361
+    },
+    {
+      "id": "my6zli5wldja5",
+      "date": "2027-01-20",
+      "time": "",
+      "category": "交通",
+      "item": "新幹線電子票 東京往輕井澤 大人2人",
+      "currency": "JPY",
+      "amount": 11460,
+      "paid": "已付",
+      "note": "預訂編號E58567，Asama 607指定座席(09:44發)，6號車2D/2E・信用卡",
+      "source": "receipt",
+      "updatedAt": 1798444796468
+    },
+    {
+      "id": "my6zli5wy8ynk",
+      "date": "2027-01-22",
+      "time": "",
+      "category": "交通",
+      "item": "新幹線電子票 輕井澤→東京 大人2人",
+      "currency": "JPY",
+      "amount": 11860,
+      "paid": "已付",
+      "note": "預訂編號E16271，Asama 618(13:57-15:12)指定席8號車2D/2E・信用卡",
+      "source": "receipt",
+      "updatedAt": 1798444796468
     }
   ],
   "created": 1796633627360,
-  "updated": 1798444640750
+  "updated": 1798444796468
 }
