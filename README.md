@@ -50,6 +50,7 @@
    - 先於 `doc/dev/plan_<功能名稱>.md` 建立計畫。
    - 在根目錄建立英文 `kebab-case` 資料夾（如 `expense-splitter/`），主檔命名為 `index.html`（若有手冊或歷史紀錄則命名為 `guide.html`、`history.html` 並留在該工具第一層目錄）。
    - 於 [`data/tools.json`](data/tools.json) 的 `tools` 陣列新增一筆設定（圖示名稱從 [Google Material Symbols](https://fonts.google.com/icons) 選用）。
+   - 若屬於 **BYOK AI 工具**：強制串接共用 `assets/js/vault.js`（金鑰保險箱）與 `assets/js/gemini-models.js`（全站 Gemini 模型集中註冊表），嚴禁子頁面自建金鑰輸入框或硬編碼模型選單。
    - 完工後同步回寫 `doc/spec/` 與本 `README.md`。
 2. **在「語言學習中心」新增次主題卡片**：
    - 將新語言手冊 HTML 放入 `learning-language/`（如 `korean.html`）。

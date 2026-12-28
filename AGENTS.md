@@ -32,6 +32,10 @@
    - 只有被新版完全取代的歷史快照（如 `v4`、`v5` 舊檔）才放入 `_archive/`。
 3. **Skill 檔案專區**：所有 AI Skill 與提示詞範本（如 `gemini-code-1795498926267.md`）一律集中收納於根目錄的 **`_skills/`** 資料夾。
 4. **視覺與 Icon 一致性**：遵循 [DESIGN.md](DESIGN.md)，採用「深藍專業儀表板風」，所有卡片代表 Icon 統一從 **Google Material Symbols Outlined** 字型庫選用。
+5. **BYOK AI 應用強制統一管理（金鑰＋模型雙集中）**：
+   - 凡既有或未來新增之 **BYOK AI 應用**，**一律強制統一串接共用模組**，詳見 [04_workflow_and_database_policy.md](doc/spec/04_workflow_and_database_policy.md) 第 4.3 節：
+     - **金鑰統一由 `assets/js/vault.js`（`SuVault`）集中管理**：子工具零明文金鑰輸入框、金鑰僅走 HTTP Header 傳遞並跨分頁即時同步。
+     - **Gemini 模型統一由 `assets/js/gemini-models.js`（`SuGeminiModels`）集中管理**：子工具嚴禁硬編碼模型 `<option>` 清單或私設模型白名單；一律以共用模組渲染選單、執行舊模型遷移與 `extractResponseText()` 濾除思考型模型 `thought: true` 段落（各工具專屬情境預設值亦須統一登記於 `SuGeminiModels.DEFAULTS`）。
 
 ---
 

@@ -15,8 +15,8 @@
    - 深藍專業儀表板風（Navy Professional Dashboard）、Google Material Symbols Outlined 圖示系統、`tools.json` 與 `topics.json` 資料結構。
 3. **[第 03 章：資安防護與 Git 發布審查制度](03_security_and_release_gate.md)**
    - 靜態網站零機密原則、BYOK 本地金鑰保險箱 (`vault.js`)、本地伺服器防禦機制、強制 5 項資安檢查與使用者授權發布流程。
-4. **[第 04 章：擴充 SOP、文件生命周期與資料庫策略](04_workflow_and_database_policy.md)**
-   - 工具與次主題擴充步驟、`doc/dev` → `doc/spec` 與 `README.md` 同步生命周期、**未來涉及資料庫時開立新分支並採用 SQLite 之強制規範**。
+4. **[第 04 章：擴充 SOP、文件生命周期、BYOK 統一管理與資料庫策略](04_workflow_and_database_policy.md)**
+   - 工具與次主題擴充步驟、`doc/dev` → `doc/spec` 與 `README.md` 同步生命周期、**所有 BYOK AI 應用強制統一串接 `vault.js`（金鑰）與 `gemini-models.js`（模型）之集中管理規範**，以及**未來涉及資料庫時開立新分支並採用 SQLite 之強制規範**。
 
 ---
 

@@ -35,3 +35,19 @@ flowchart LR
 >    - 選用輕量、單一檔案、免安裝龐大 DB 伺服器的 **SQLite**（例如 Node.js 環境使用內建 `node:sqlite` 或 `better-sqlite3`）。
 >    - 資料庫檔案（`*.sqlite`, `*.sqlite3`, `*.db` 以及 WAL 模式下的 `*.db-wal`, `*.db-shm`, `*.sqlite-wal`, `*.sqlite-shm`）必須存放於受保護的資料目錄，並預設加入 `.gitignore`（除非是已脫敏的空結構樣板 `schema.sql`），同時在 `server.js` 中禁止透過靜態 HTTP 直接下載資料庫與交易日誌檔案，且伺服器維持 `127.0.0.1` 本機綁定。
 >    - 所有 SQL 查詢**強制使用參數化查詢（Parameterized Queries / Prepared Statements）**，徹底杜絕 SQL Injection。
+
+---
+
+## 4.3 🔑 BYOK AI 應用強制統一管理規範（金鑰 ＋ 模型雙集中）
+
+> [!IMPORTANT]
+> **BYOK 統一管理鐵律（Mandatory BYOK Unification Policy）**  
+> 凡屬「蘇的工具箱」既有或未來新增之 **BYOK（Bring Your Own Key）AI 應用**，**一律強制透過共用模組集中管理**，嚴禁各子工具自行其是：
+> 1. **金鑰集中管理（`assets/js/vault.js` / `window.SuVault`）**：
+>    - 所有 API Key 與同步 Token 一律由工具箱首頁「🔑 金鑰保險箱 (BYOK)」集中輸入與管理（支援 8 小時 TTL 自動銷毀或本機記憶），**子工具頁面嚴禁重複設置明文金鑰輸入框**。
+>    - API Key 呼叫外部服務時**嚴禁串接於 URL Query String（`?key=...`）**，強制以 HTTP Header（如 `x-goog-api-key`、`Authorization: Bearer`）傳遞，並監聽 `storage` / `focus` 事件跨分頁即時同步狀態。
+> 2. **Gemini 模型集中管理（`assets/js/gemini-models.js` / `window.SuGeminiModels`）**：
+>    - 所有串接 Google Gemini API 之工具，**嚴禁在 HTML 或個別 JS 中硬編碼多筆模型 `<option>` 清單或私有白名單**。
+>    - 強制引入 `../assets/js/gemini-models.js`，統一使用 `SuGeminiModels.bindSelect()`／`populateSelect()`（純 DOM 零 `innerHTML`）渲染選單、使用 `SuGeminiModels.resolve()` 進行白名單檢核與舊模型無痛自動遷移、並使用 `SuGeminiModels.extractResponseText()` 自動濾除思考型模型 `thought: true` 段落。
+>    - 若單一工具需區分不同用途之預設模型（例如 `jpn-lyricbook` 區分「歌詞翻譯解析」進階主力模型與「查單字造句」快速模型），其預設鍵名亦必須統一登記於 `SuGeminiModels.DEFAULTS` 集中控管。
+>    - 日後 Google 推出或淘汰模型時，**全站只需更新 `assets/js/gemini-models.js` 單一檔案**即可同步升級所有 BYOK 工具。
