@@ -532,7 +532,7 @@
       background: var(--bg-panel);
     }
 
-    .filter { display: flex; gap: 6px; overflow: auto; padding-bottom: 6px; margin-bottom: 8px; }
+    .filter { display: flex; gap: 6px; overflow: auto; padding-bottom: 6px; margin-bottom: 6px; }
     .filter button {
       border: 1px solid var(--line-default); background: var(--bg-panel);
       color: var(--ink-secondary);
@@ -540,6 +540,27 @@
       white-space: nowrap; transition: all 0.14s ease;
     }
     .filter button.on { background: var(--board-bg); color: #FFFFFF; border-color: var(--board-bg); }
+
+    .sort-bar {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      margin-bottom: 10px; padding-bottom: 8px;
+      border-bottom: 1px dashed var(--line-default);
+      font-size: 12.5px; color: var(--ink-muted);
+    }
+    .sort-bar .sort-lbl { font-weight: 600; margin-right: 2px; }
+    .sort-bar button {
+      border: 1px solid var(--line-default); background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 3px;
+      transition: all 0.14s ease;
+    }
+    .sort-bar button:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+    .sort-bar button.on {
+      background: var(--accent-soft); color: var(--accent-primary);
+      border-color: rgba(11, 114, 133, 0.45);
+    }
+    .sort-bar button .material-symbols-outlined { font-size: 15px; }
 
     /* ── 頁內安全 Lightbox 原圖檢視 ─────────────────────── */
     .lightbox {
@@ -629,8 +650,12 @@
   'use strict';
 
   /* ================= 基本設定 ================= */
-  const APP_VER = '1.10.0';
+  const APP_VER = '1.11.0';
   const MAX_PHOTOS = 5;
+  const RECEIPT_AI_MAX_EDGE = 1600;
+  const RECEIPT_AI_QUALITY = 0.82;
+  const RECEIPT_STORE_MAX_EDGE = 1024;
+  const RECEIPT_STORE_QUALITY = 0.78;
   const GEMINI_REG = window.SuGeminiModels;
   const DEFAULT_MODEL = (GEMINI_REG && GEMINI_REG.DEFAULTS && GEMINI_REG.DEFAULTS.standard) || 'gemini-helium';
   const ALLOWED_MODELS = (GEMINI_REG && GEMINI_REG.getAllowedIds) ? GEMINI_REG.getAllowedIds() : [DEFAULT_MODEL];
@@ -639,12 +664,14 @@
   }
   const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
 
-  // GitHub Repo 獨立資料分支雲端同步設定（不干擾 main 程式碼分支與 GitHub Pages 重建）
+  // GitHub 個人私有倉儲雲端同步設定（100% Private Repo，隔離收據原圖與帳務隱私）
   const CLOUD_OWNER = 'chipa-su';
-  const CLOUD_REPO = 'sutools';
-  const CLOUD_BRANCH = 'trip-expense-data';
-  const CLOUD_DIR = 'projects';
+  const CLOUD_REPO = 'su-private-data';
+  const CLOUD_BRANCH = 'main';
+  const CLOUD_DIR = 'trip-expense/projects';
+  const CLOUD_RECEIPTS_DIR = 'trip-expense/receipts';
   const GITHUB_API = 'https://api.github.com';
+  const SAFE_PHOTO_PATH_RE = /^trip-expense\/receipts\/[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{1,80}\.jpg$/;
 
   const DEFAULT_CATS = ['交通', '住宿', '餐飲', '門票', '購物', '我的', '禮品', '阿比', '其他'];
   const DEFAULT_PERSONAL = ['我的', '阿比'];          // 計算公共花費時扣除
@@ -757,9 +784,51 @@
       : null;
   }
   function getGitHubToken() {
-    return (window.SuVault && typeof window.SuVault.getKey === 'function')
-      ? window.SuVault.getKey('github_sync_token')
-      : null;
+    if (!window.SuVault || typeof window.SuVault.getKey !== 'function') return null;
+    return window.SuVault.getKey('github_sync_token') || window.SuVault.getKey('github_ledger_token') || null;
+  }
+
+  function safePhotoPath(p) {
+    const s = String(p || '').trim();
+    return SAFE_PHOTO_PATH_RE.test(s) ? s : '';
+  }
+
+  // 嚴格驗證 photoPath 必須屬於指定專案 ID，徹底杜絕跨專案刪照風險
+  function isProjectPhotoPath(projectId, p) {
+    const pid = safeProjectId(projectId);
+    const sp = safePhotoPath(p);
+    return Boolean(pid && sp && sp.startsWith(`${CLOUD_RECEIPTS_DIR}/${pid}/`));
+  }
+
+  function buildPhotoPath(projectId, rowId) {
+    const pid = safeProjectId(projectId);
+    const rid = safeProjectId(rowId);
+    if (!pid || !rid) return '';
+    return `${CLOUD_RECEIPTS_DIR}/${pid}/${rid}.jpg`;
+  }
+
+  function photoFileKey(projectId, rowId) {
+    const pid = safeProjectId(projectId);
+    const rid = safeProjectId(rowId);
+    return (pid && rid) ? `photo:${pid}:${rid}` : '';
+  }
+
+  function hasRowPhoto(r, projectId) {
+    if (!r) return false;
+    const validPath = projectId ? isProjectPhotoPath(projectId, r.photoPath) : Boolean(safePhotoPath(r.photoPath));
+    return Boolean(validPath || safeImgSrc(r.thumb));
+  }
+
+  // 防範 Excel Formula Injection（含前導空白或換行後接公式觸發符號時自動前置單引號）
+  function safeExcelText(val) {
+    if (val == null) return null;
+    const s = String(val);
+    if (!s) return null;
+    return /^\s*[=+\-@\t\r\n]/.test(s) ? ("'" + s) : s;
+  }
+
+  function escExcelFormulaStr(val) {
+    return String(val == null ? '' : val).replace(/"/g, '""');
   }
 
   function refreshVaultBadge() {
@@ -804,6 +873,10 @@
 
   window.addEventListener('storage', e => {
     refreshVaultBadge();
+    if (!e.key || e.key.startsWith('su_toolbox_vault_')) {
+      S.privateRepoVerified = false;
+      S.cloudListLoaded = false;
+    }
     if (!e.key || e.key === 'te-settings') syncModelSelectFromPrefs();
     render();
   });
@@ -856,7 +929,23 @@
       });
     },
     putFile(k, v) { return this.tx('files', 'readwrite', s => s.put(v, k)); },
-    delFile(k) { return this.tx('files', 'readwrite', s => s.delete(k)); }
+    delFile(k) { return this.tx('files', 'readwrite', s => s.delete(k)); },
+    delFilesByPrefix(prefix) {
+      return new Promise((res, rej) => {
+        const t = this.db.transaction('files', 'readwrite');
+        const s = t.objectStore('files');
+        const req = s.openCursor();
+        req.onsuccess = () => {
+          const cur = req.result;
+          if (cur) {
+            if (typeof cur.key === 'string' && cur.key.startsWith(prefix)) cur.delete();
+            cur.continue();
+          }
+        };
+        t.oncomplete = () => res();
+        t.onerror = () => rej(t.error);
+      });
+    }
   };
 
   // 僅儲存最後開啟的專案與偏好的 Gemini 模型，絕不存放任何金鑰
@@ -899,14 +988,22 @@
     projects: [],
     cur: null,
     filter: '全部',
+    sortBy: 'time',     // 'time' | 'amount' | 'category'
+    sortDir: 'desc',    // 'desc' | 'asc'
     tray: [],
     cards: [],
-    cloudList: [],      // 雲端進行中行程摘要清單
+    cloudList: [],      // 私有 Repo 進行中行程摘要清單
+    cloudListLoaded: false,
     cloudLoading: false,
     syncState: 'idle',  // 'idle' | 'syncing' | 'synced' | 'error'
     syncMsg: '',
     syncLocks: new Map(), // 每專案序列化同步鎖（防 Race Condition）
-    deletingCloud: false
+    deletingCloud: false,
+    deletingProjectIds: new Set(),
+    committingCards: false,
+    savingRow: false,
+    exporting: false,
+    privateRepoVerified: false
   };
   let activeSheetActions = [];
   let activeSheetOpts = {};
@@ -959,7 +1056,7 @@
     }
   }
 
-  /* ================= GitHub Repo 雲端同步引擎（trip-expense-data 獨立資料分支） ================= */
+  /* ================= GitHub 私有倉儲雲端同步引擎（su-private-data） ================= */
   const Cloud = {
     headers(requireAuth = false) {
       const token = getGitHubToken();
@@ -996,41 +1093,26 @@
       return { status: res.status, data };
     },
 
-    // 若獨立資料分支 trip-expense-data 尚未存在，自動建立乾淨 orphan 分支
+    // 上傳前驗證目標倉儲確實為 Private Repo，嚴防收據影像誤傳至公開倉儲
+    async assertPrivateRepo() {
+      if (S.privateRepoVerified) return true;
+      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}`, { requireAuth: true });
+      if (!res.data || res.data.private !== true) {
+        throw new Error(`安全防護攔截：${CLOUD_OWNER}/${CLOUD_REPO} 不是 Private Repo，已中止上傳收據資料！`);
+      }
+      S.privateRepoVerified = true;
+      return true;
+    },
+
     async ensureBranch() {
+      await this.assertPrivateRepo();
       const refPath = `/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/ref/heads/${encodeURIComponent(CLOUD_BRANCH)}`;
       const check = await this.req(refPath, { requireAuth: true, allow404: true });
       if (check.status === 200) return;
-
-      const readmeContent = `# Trip Expense Cloud Data\n\n此分支專供「蘇的工具箱 — 旅費記帳 (trip-expense)」跨裝置雲端同步使用，與 main 程式碼分支完全隔離。\n`;
-      const blob = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/blobs`, {
-        method: 'POST', requireAuth: true,
-        body: { content: utf8ToBase64(readmeContent), encoding: 'base64' }
-      });
-      const tree = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/trees`, {
-        method: 'POST', requireAuth: true,
-        body: { tree: [{ path: 'README.md', mode: '100644', type: 'blob', sha: blob.data.sha }] }
-      });
-      const commit = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/commits`, {
-        method: 'POST', requireAuth: true,
-        body: { message: 'chore(trip-expense): initialize trip-expense-data cloud branch', tree: tree.data.sha, parents: [] }
-      });
-      try {
-        await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/refs`, {
-          method: 'POST', requireAuth: true,
-          body: { ref: `refs/heads/${CLOUD_BRANCH}`, sha: commit.data.sha }
-        });
-      } catch (err) {
-        // 兩台裝置同一秒建立分支時 422 容錯：重查分支是否已存在
-        if (err.status === 422) {
-          const recheck = await this.req(refPath, { requireAuth: true, allow404: true });
-          if (recheck.status === 200) return;
-        }
-        throw err;
-      }
+      throw new Error(`找不到私有倉儲 ${CLOUD_OWNER}/${CLOUD_REPO} 的 ${CLOUD_BRANCH} 分支，請確認已初始化該 Repo。`);
     },
 
-    // 消毒遠端 JSON：防範原型鏈鍵名、ID 冒充與異常型別破壞畫面
+    // 消毒遠端 JSON：防範原型鏈鍵名、ID 冒充、非法圖片路徑與異常型別破壞畫面
     sanitizeRemoteProject(raw, expectedSid) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
         throw new Error('雲端專案 JSON 格式無效');
@@ -1059,6 +1141,7 @@
               amount: Number.isFinite(Number(r.amount)) ? Number(r.amount) : 0,
               paid: String(r.paid ?? '已付') === '未付' ? '未付' : '已付',
               note: String(r.note ?? ''),
+              photoPath: isProjectPhotoPath(expectedSid, r.photoPath) ? safePhotoPath(r.photoPath) : '',
               thumb: safeImgSrc(r.thumb),
               source: String(r.source ?? 'cloud'),
               updatedAt: Number.isFinite(Number(r.updatedAt)) ? Number(r.updatedAt) : 0
@@ -1084,10 +1167,10 @@
       };
     },
 
-    // 雲端序列化（刻意排除 thumb 收據縮圖，節省行動流量並保護收據影像隱私）
+    // 雲端序列化（記錄收據圖片於私有倉儲之相對路徑 photoPath，圖片本體獨立存成 .jpg 避免 JSON 肥大）
     serializeProject(p) {
       return {
-        schemaVer: 1,
+        schemaVer: 2,
         id: safeProjectId(p.id),
         name: String(p.name || '未命名旅行'),
         start: String(p.start || ''),
@@ -1100,25 +1183,29 @@
         manualOnly: Array.isArray(p.manualOnly) ? p.manualOnly.map(String) : [...DEFAULT_MANUAL_ONLY],
         defaultCurrency: String(p.defaultCurrency || 'JPY'),
         deletedIds: Array.isArray(p.deletedIds) ? [...new Set(p.deletedIds.map(String))] : [],
-        rows: (p.rows || []).map(r => ({
-          id: String(r.id || uid()),
-          date: String(r.date || ''),
-          time: String(r.time || ''),
-          category: String(r.category || ''),
-          item: String(r.item || ''),
-          currency: String(r.currency || 'JPY'),
-          amount: Number(r.amount) || 0,
-          paid: String(r.paid || '已付'),
-          note: String(r.note || ''),
-          source: String(r.source || 'manual'),
-          updatedAt: Number(r.updatedAt || p.updated || Date.now())
-        })),
+        rows: (p.rows || []).map(r => {
+          const pp = isProjectPhotoPath(p.id, r.photoPath) ? safePhotoPath(r.photoPath) : '';
+          return {
+            id: String(r.id || uid()),
+            date: String(r.date || ''),
+            time: String(r.time || ''),
+            category: String(r.category || ''),
+            item: String(r.item || ''),
+            currency: String(r.currency || 'JPY'),
+            amount: Number(r.amount) || 0,
+            paid: String(r.paid || '已付'),
+            note: String(r.note || ''),
+            ...(pp ? { photoPath: pp } : {}),
+            source: String(r.source || 'manual'),
+            updatedAt: Number(r.updatedAt || p.updated || Date.now())
+          };
+        }),
         created: Number(p.created || Date.now()),
         updated: Number(p.updated || Date.now())
       };
     },
 
-    // 跨裝置智慧合併（以 row.id + updatedAt + deletedIds 合併，並完整保留本機收據縮圖）
+    // 跨裝置智慧合併（以 row.id + updatedAt + deletedIds 合併，完整保留收據 photoPath 與舊版 thumb）
     mergeProjects(local, remote) {
       if (!local) {
         return {
@@ -1137,8 +1224,14 @@
         ...(Array.isArray(remote.deletedIds) ? remote.deletedIds : [])
       ]);
 
+      const targetPid = safeProjectId(local.id || remote.id);
       const localThumbMap = new Map();
-      (local.rows || []).forEach(r => { if (r.id && r.thumb) localThumbMap.set(r.id, r.thumb); });
+      const localPhotoPathMap = new Map();
+      (local.rows || []).forEach(r => {
+        if (!r || !r.id) return;
+        if (r.thumb) localThumbMap.set(r.id, r.thumb);
+        if (isProjectPhotoPath(targetPid, r.photoPath)) localPhotoPathMap.set(r.id, safePhotoPath(r.photoPath));
+      });
 
       const rowMap = new Map();
       const applyRows = rows => {
@@ -1149,10 +1242,21 @@
           const prevTs = Number(prev?.updatedAt || 0);
           if (!prev || curTs >= prevTs) {
             const mergedRow = { ...r };
+            if (mergedRow.photoPath && !isProjectPhotoPath(targetPid, mergedRow.photoPath)) mergedRow.photoPath = '';
             if (!mergedRow.thumb && localThumbMap.has(r.id)) mergedRow.thumb = localThumbMap.get(r.id);
+            if (!isProjectPhotoPath(targetPid, mergedRow.photoPath) && localPhotoPathMap.has(r.id)) {
+              mergedRow.photoPath = localPhotoPathMap.get(r.id);
+            }
+            if (!isProjectPhotoPath(targetPid, mergedRow.photoPath) && prev && isProjectPhotoPath(targetPid, prev.photoPath)) {
+              mergedRow.photoPath = prev.photoPath;
+            }
             rowMap.set(r.id, mergedRow);
-          } else if (!prev.thumb && localThumbMap.has(r.id)) {
-            prev.thumb = localThumbMap.get(r.id);
+          } else {
+            if (!prev.thumb && localThumbMap.has(r.id)) prev.thumb = localThumbMap.get(r.id);
+            if (!isProjectPhotoPath(targetPid, prev.photoPath)) {
+              const candPp = (isProjectPhotoPath(targetPid, r.photoPath) ? safePhotoPath(r.photoPath) : '') || localPhotoPathMap.get(r.id);
+              if (candPp) prev.photoPath = candPp;
+            }
           }
         });
       };
@@ -1188,7 +1292,8 @@
     async fetchFile(projectId) {
       const sid = safeProjectId(projectId);
       if (!sid) throw new Error('無效的專案 ID');
-      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json?ref=${encodeURIComponent(CLOUD_BRANCH)}`, { allow404: true });
+      if (!getGitHubToken()) return null;
+      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json?ref=${encodeURIComponent(CLOUD_BRANCH)}`, { requireAuth: true, allow404: true });
       if (res.status === 404 || !res.data) return null;
       if (!res.data.content && res.data.size > 0) {
         throw new Error('雲端檔案超過 GitHub Contents API 1MB 讀取上限');
@@ -1200,7 +1305,8 @@
     },
 
     async listFiles() {
-      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, { allow404: true });
+      if (!getGitHubToken()) return [];
+      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, { requireAuth: true, allow404: true });
       if (res.status === 404 || !Array.isArray(res.data)) return [];
       const jsonFiles = res.data.filter(f => f.type === 'file' && /\.json$/i.test(f.name));
       const results = await Promise.all(jsonFiles.map(async f => {
@@ -1226,6 +1332,101 @@
         }
       }));
       return results.filter(Boolean).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    },
+
+    async uploadPhoto(photoPath, dataUrl) {
+      const safePath = safePhotoPath(photoPath);
+      const safeUrl = safeImgSrc(dataUrl);
+      if (!safePath || !safeUrl) throw new Error('收據影像或路徑無效');
+      await this.assertPrivateRepo();
+      const commaIdx = safeUrl.indexOf(',');
+      if (commaIdx < 0) throw new Error('收據資料格式無效');
+      const base64Body = safeUrl.slice(commaIdx + 1).replace(/\s+/g, '');
+
+      const existing = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${safePath}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+        requireAuth: true, allow404: true
+      });
+      const sha = existing.status === 200 && existing.data ? existing.data.sha : undefined;
+      await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${safePath}`, {
+        method: 'PUT',
+        requireAuth: true,
+        body: {
+          message: `chore(trip-expense): upload receipt ${safePath.split('/').pop()}`,
+          content: base64Body,
+          branch: CLOUD_BRANCH,
+          ...(sha ? { sha } : {})
+        }
+      });
+      return true;
+    },
+
+    async fetchPhoto(photoPath) {
+      const safePath = safePhotoPath(photoPath);
+      if (!safePath || !getGitHubToken()) return '';
+      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${safePath}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+        requireAuth: true, allow404: true
+      });
+      if (res.status === 404 || !res.data) return '';
+      let rawB64 = res.data.content ? String(res.data.content).replace(/\s+/g, '') : '';
+      // 若原圖偶爾超過 1MB Contents 上限，改透過 Git Blob API 安全讀取
+      if (!rawB64 && res.data.sha) {
+        const blobRes = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/blobs/${encodeURIComponent(res.data.sha)}`, {
+          requireAuth: true, allow404: true
+        });
+        if (blobRes.status === 200 && blobRes.data?.content) {
+          rawB64 = String(blobRes.data.content).replace(/\s+/g, '');
+        }
+      }
+      if (!rawB64) return '';
+      return safeImgSrc('data:image/jpeg;base64,' + rawB64);
+    },
+
+    async deletePhoto(photoPath) {
+      const safePath = safePhotoPath(photoPath);
+      if (!safePath || !getGitHubToken()) return false;
+      const existing = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${safePath}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+        requireAuth: true, allow404: true
+      });
+      if (existing.status === 404 || !existing.data?.sha) return false;
+      await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${safePath}`, {
+        method: 'DELETE',
+        requireAuth: true,
+        body: {
+          message: `chore(trip-expense): remove receipt ${safePath.split('/').pop()}`,
+          sha: existing.data.sha,
+          branch: CLOUD_BRANCH
+        }
+      });
+      return true;
+    },
+
+    async deleteProjectReceipts(projectId) {
+      const sid = safeProjectId(projectId);
+      if (!sid || !getGitHubToken()) return 0;
+      const dirPath = `${CLOUD_RECEIPTS_DIR}/${sid}`;
+      const res = await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${dirPath}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+        requireAuth: true, allow404: true
+      });
+      if (res.status === 404 || !Array.isArray(res.data)) return 0;
+      const files = res.data.filter(f => f.type === 'file' && /\.jpg$/i.test(f.name) && f.sha);
+      let deleted = 0;
+      for (const f of files) {
+        const p = safePhotoPath(`${dirPath}/${f.name}`);
+        if (!p) continue;
+        try {
+          await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${p}`, {
+            method: 'DELETE',
+            requireAuth: true,
+            body: {
+              message: `chore(trip-expense): clean up receipt ${f.name} on trip archive`,
+              sha: f.sha,
+              branch: CLOUD_BRANCH
+            }
+          });
+          deleted++;
+        } catch (_) {}
+      }
+      return deleted;
     },
 
     async pushProject(localProject, retry = 1) {
@@ -1270,27 +1471,125 @@
       const sid = safeProjectId(projectId);
       if (!sid) throw new Error('無效的專案 ID');
       const remoteWrap = await this.fetchFile(sid);
-      if (!remoteWrap) return false; // 雲端已無此檔
-      await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json`, {
-        method: 'DELETE',
-        requireAuth: true,
-        body: {
-          message: `chore(trip-expense): archive and remove completed trip ${projectName || sid}`,
-          sha: remoteWrap.sha,
-          branch: CLOUD_BRANCH
-        }
-      });
-      return true;
+      let removedJson = false;
+      if (remoteWrap) {
+        await this.req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json`, {
+          method: 'DELETE',
+          requireAuth: true,
+          body: {
+            message: `chore(trip-expense): archive and remove completed trip ${projectName || sid}`,
+            sha: remoteWrap.sha,
+            branch: CLOUD_BRANCH
+          }
+        });
+        removedJson = true;
+      }
+      // 同步清理該行程於私有倉儲內的所有收據影像附件
+      await this.deleteProjectReceipts(sid);
+      return removedJson;
     }
   };
+
+  // 本機與雲端收據影像統一存取層（先讀本機 IndexedDB，缺圖時自動從 Private Repo 下載並快取）
+  async function loadRowPhoto(projectId, row, { allowRemote = true } = {}) {
+    if (!row) return '';
+    const key = photoFileKey(projectId, row.id);
+    if (key) {
+      try {
+        const cached = await DB.getFile(key);
+        const cachedUrl = safeImgSrc(typeof cached === 'string' ? cached : cached?.dataUrl);
+        if (cachedUrl) return cachedUrl;
+      } catch (_) {}
+    }
+    const pp = isProjectPhotoPath(projectId, row.photoPath) ? safePhotoPath(row.photoPath) : '';
+    if (allowRemote && pp && getGitHubToken()) {
+      try {
+        const remoteUrl = await Cloud.fetchPhoto(pp);
+        if (remoteUrl) {
+          if (key) {
+            try { await DB.putFile(key, { dataUrl: remoteUrl, uploaded: true, updatedAt: Date.now() }); } catch (_) {}
+          }
+          return remoteUrl;
+        }
+      } catch (_) {}
+    }
+    return safeImgSrc(row.thumb);
+  }
+
+  // 將本機尚未上傳至 Private Repo 的收據原圖序列化補傳（雙重確認未刪除，防競態復活）
+  let photoUploadQueue = Promise.resolve();
+  function syncPendingPhotos(project) {
+    if (!project || !getGitHubToken()) return photoUploadQueue;
+    const pid = safeProjectId(project.id);
+    if (!pid || S.deletingProjectIds.has(pid)) return photoUploadQueue;
+    const candidates = (project.rows || []).filter(r => isProjectPhotoPath(pid, r.photoPath));
+    if (!candidates.length) return photoUploadQueue;
+
+    const isStillAlive = rowId => {
+      if (S.deletingProjectIds.has(pid)) return false;
+      const liveProj = S.projects.find(x => safeProjectId(x.id) === pid);
+      if (!liveProj) return false;
+      if (Array.isArray(liveProj.deletedIds) && liveProj.deletedIds.includes(rowId)) return false;
+      return Array.isArray(liveProj.rows) && liveProj.rows.some(x => x.id === rowId);
+    };
+
+    photoUploadQueue = photoUploadQueue.then(async () => {
+      for (const r of candidates) {
+        if (!isStillAlive(r.id)) continue;
+        const key = photoFileKey(pid, r.id);
+        if (!key) continue;
+        try {
+          const rec = await DB.getFile(key);
+          if (!rec || rec.uploaded === true) continue;
+          const dataUrl = safeImgSrc(typeof rec === 'string' ? rec : rec.dataUrl);
+          if (!dataUrl) continue;
+          if (!isStillAlive(r.id)) continue;
+          await Cloud.uploadPhoto(r.photoPath, dataUrl);
+          // 上傳完成後再次確認該筆明細與專案仍存活，避免刪除期間把舊檔寫回本機變孤兒
+          if (isStillAlive(r.id)) {
+            await DB.putFile(key, { dataUrl, uploaded: true, updatedAt: Date.now() });
+          } else {
+            Cloud.deletePhoto(r.photoPath).catch(() => {});
+          }
+        } catch (_) {
+          // 單張離線失敗留待下次同步自動重試
+        }
+      }
+    }).catch(() => {});
+    return photoUploadQueue;
+  }
+
+  // 補刪離線刪單時未能及時清理的雲端收據原圖
+  async function flushPendingDeletePhotos(project) {
+    if (!project || !getGitHubToken()) return;
+    const pid = safeProjectId(project.id);
+    const list = Array.isArray(project.pendingDeletePhotos)
+      ? [...new Set(project.pendingDeletePhotos.filter(pp => isProjectPhotoPath(pid, pp)))]
+      : [];
+    if (!list.length) return;
+    const remain = [];
+    for (const pp of list) {
+      try {
+        await Cloud.deletePhoto(pp);
+      } catch (_) {
+        remain.push(pp);
+      }
+    }
+    project.pendingDeletePhotos = remain;
+    if (remain.length !== list.length) {
+      await saveLocal(project, true);
+    }
+  }
 
   async function refreshCloudList({ silent = true, autoMergeCurrent = false } = {}) {
     S.cloudLoading = true;
     const expectedCurId = S.cur?.id || null;
     try {
-      const list = await Cloud.listFiles();
+      const hasToken = !!getGitHubToken();
+      const list = hasToken ? await Cloud.listFiles() : [];
       S.cloudList = list;
-      if (autoMergeCurrent && expectedCurId && S.cur && S.cur.id === expectedCurId) {
+      if (hasToken) S.cloudListLoaded = true;
+      if (hasToken && autoMergeCurrent && expectedCurId && S.cur && S.cur.id === expectedCurId) {
         const lock = S.syncLocks.get(expectedCurId);
         if (lock && lock.running) return; // 正在主動同步時避免互相覆蓋
         const hit = list.find(x => x.id === expectedCurId);
@@ -1314,6 +1613,9 @@
     } finally {
       S.cloudLoading = false;
       render();
+      // 若「旅行專案」抽屜正開啟中，同步原地刷新其清單內容
+      const projectsListBox = $('#unifiedProjectsSheetBox');
+      if (projectsListBox) projectsListBox.innerHTML = unifiedProjectsHtml();
     }
   }
 
@@ -1345,32 +1647,15 @@
         const isCurrent = () => !!(S.cur && S.cur.id === projectId);
 
         if (!getGitHubToken()) {
-          if (isCurrent()) { S.syncState = 'syncing'; S.syncMsg = '檢查雲端更新中…'; render(); }
-          try {
-            const remoteWrap = await Cloud.fetchFile(projectId);
-            const stillLocal = S.projects.find(x => x.id === projectId);
-            if (!stillLocal) break; // 等待期間已刪除
-            if (remoteWrap && remoteWrap.project) {
-              const merged = Cloud.mergeProjects(stillLocal, remoteWrap.project);
-              merged.cloudSha = remoteWrap.sha;
-              merged.cloudSyncedAt = Date.now();
-              await saveLocal(merged, true);
-              if (isCurrent()) {
-                S.cur = merged;
-                S.syncState = 'synced';
-                S.syncMsg = `已拉取雲端 ${fmtTimeShort(merged.cloudSyncedAt)}（唯讀）`;
-                render();
-              }
-              if (!curSilent) toast('☁️ 已拉取雲端最新版（若要上傳修改請於首頁設定 GitHub Token）');
-            } else {
-              if (isCurrent()) { S.syncState = 'idle'; S.syncMsg = ''; render(); }
-              if (!curSilent) toast('尚未設定 GitHub Token，無法上傳至雲端');
-            }
-          } catch (err) {
-            if (isCurrent()) { S.syncState = 'error'; S.syncMsg = err.message; render(); }
-            if (!curSilent) toast('同步失敗：' + err.message);
-          }
+          if (isCurrent()) { S.syncState = 'idle'; S.syncMsg = ''; render(); }
+          if (!curSilent) toast('尚未於首頁金鑰保險箱設定 GitHub Token，無法同步私有倉儲');
           break;
+        }
+
+        // 若已知雲端清單已載入，且本專案原本標記已同步卻已被他機從雲端移除，手動同步前先確認避免誤復活
+        if (!curSilent && S.cloudListLoaded && localSnap.cloudSynced && !S.cloudList.some(x => x.id === projectId)) {
+          const reupload = confirm(`「${localSnap.name}」目前在雲端已不存在（可能已於其他裝置結案刪除）。\n確定要重新上傳到私有倉儲嗎？`);
+          if (!reupload) break;
         }
 
         if (!curCreate && !localSnap.cloudSynced) break;
@@ -1401,6 +1686,9 @@
             S.syncMsg = `已同步 ${fmtTimeShort(finalProj.cloudSyncedAt)}`;
             render();
           }
+          // 背景補傳本專案尚未上傳至 Private Repo 的收據原圖，並清理先前離線刪除的遠端原圖
+          syncPendingPhotos(finalProj);
+          flushPendingDeletePhotos(finalProj);
           if (!curSilent && !lock.pending) toast('☁️ 已完成雲端雙向同步');
         } catch (err) {
           if (isCurrent()) { S.syncState = 'error'; S.syncMsg = '同步失敗：' + err.message; render(); }
@@ -1427,6 +1715,9 @@
   }
 
   async function pullCloudProject(id) {
+    if (!getGitHubToken()) {
+      return toast('請先至工具箱首頁「金鑰保險箱」設定 github_sync_token 以讀取私有雲端');
+    }
     try {
       toast('正在從雲端載入最新版本…');
       const remoteWrap = await Cloud.fetchFile(id);
@@ -1468,7 +1759,7 @@
         ${S.cur && S.cur.id === target.id ? `<button type="button" class="btn small pri" data-action="export-xlsx"><span class="material-symbols-outlined">download</span><span>先下載最新版 Excel</span></button>` : ''}
         ${!hasToken ? `<a href="../" class="btn small"><span class="material-symbols-outlined">key</span><span>前往首頁設定 Token</span></a>` : ''}
       </div>
-      <div class="muted">請選擇刪除範圍（將從 GitHub <code>${esc(CLOUD_OWNER)}/${esc(CLOUD_REPO)}</code> 的 <code>${esc(CLOUD_BRANCH)}</code> 分支移除該檔案）：</div>
+      <div class="muted">請選擇刪除範圍（將從私有倉儲 <code>${esc(CLOUD_OWNER)}/${esc(CLOUD_REPO)}</code> 一併移除此行程與所有雲端收據照片）：</div>
     `, hasToken ? [
       { label: '取消', fn: closeSheet },
       { label: '僅刪雲端（保留本機）', cls: 'danger', fn: () => execDeleteCloud(target.id, target.name, false) },
@@ -1479,14 +1770,19 @@
   async function execDeleteCloud(projectId, projectName, alsoDeleteLocal) {
     if (S.deletingCloud) return;
     S.deletingCloud = true;
+    const pid = safeProjectId(projectId);
+    if (pid) S.deletingProjectIds.add(pid);
     try {
-      toast('正在刪除雲端檔案…');
+      toast('正在刪除雲端檔案與收據…');
+      // 等待背景補傳佇列結束，避免刪除當下又被背景上傳復活
+      await photoUploadQueue.catch(() => {});
       await Cloud.deleteProject(projectId, projectName);
       S.cloudList = S.cloudList.filter(x => x.id !== projectId);
 
       const local = S.projects.find(p => p.id === projectId);
       if (alsoDeleteLocal && local) {
         await DB.del(projectId);
+        if (pid) await DB.delFilesByPrefix(`photo:${pid}:`);
         S.projects = S.projects.filter(p => p.id !== projectId);
         if (S.cur && S.cur.id === projectId) {
           S.cur = null;
@@ -1508,6 +1804,7 @@
     } catch (err) {
       alert('刪除雲端資料失敗：\n' + err.message);
     } finally {
+      if (pid) S.deletingProjectIds.delete(pid);
       S.deletingCloud = false;
     }
   }
@@ -1515,19 +1812,23 @@
   /* ================= 畫面渲染：專案主頁 ================= */
   function cloudBarHtml(p) {
     const hasToken = !!getGitHubToken();
-    const inCloud = !!(p.cloudSynced || S.cloudList.some(x => x.id === p.id));
+    const inRemoteList = S.cloudList.some(x => x.id === p.id);
+    const removedRemotely = Boolean(hasToken && S.cloudListLoaded && p.cloudSynced && !inRemoteList);
+    const inCloud = Boolean(hasToken && (inRemoteList || (p.cloudSynced && !S.cloudListLoaded)));
     let cls = '';
     let icon = 'cloud_off';
     let color = 'var(--ink-muted)';
-    let label = '僅存本機（未同步雲端）';
+    let label = hasToken ? '尚未上傳至雲端' : (p.cloudSynced ? '本機快取（未設 Token）' : '僅存本機（未設 Token）');
 
     if (S.syncState === 'syncing') {
       cls = 'syncing'; icon = 'sync'; color = 'var(--accent-primary)'; label = S.syncMsg || '雲端同步中…';
     } else if (S.syncState === 'error') {
       cls = 'error'; icon = 'cloud_alert'; color = 'var(--accent-danger)'; label = S.syncMsg || '雲端同步失敗';
+    } else if (removedRemotely) {
+      icon = 'cloud_off'; color = 'var(--accent-warn)'; label = '雲端已移除（目前僅存本機）';
     } else if (inCloud) {
       cls = 'synced'; icon = 'cloud_done'; color = 'var(--accent-ok)';
-      label = p.cloudSyncedAt ? `雲端已同步 (${fmtTimeShort(p.cloudSyncedAt)})` : '已連結 Repo 雲端';
+      label = p.cloudSyncedAt ? `雲端已同步 (${fmtTimeShort(p.cloudSyncedAt)})` : '已連結私有倉儲雲端';
     } else if (hasToken) {
       icon = 'cloud_upload'; color = 'var(--accent-primary)'; label = '尚未上傳至雲端';
     }
@@ -1552,14 +1853,73 @@
       </div>`;
   }
 
+  function sortDisplayRows(rows, p) {
+    const dir = S.sortDir === 'asc' ? 1 : -1;
+    const catOrder = new Map((p.categories || []).map((c, i) => [c, i]));
+    const timeKey = r => `${r.date || ''} ${r.time || ''}`;
+    return [...(rows || [])].sort((a, b) => {
+      if (S.sortBy === 'amount') {
+        const diff = twdOf(p, a) - twdOf(p, b);
+        if (diff !== 0) return diff * dir;
+        return timeKey(b).localeCompare(timeKey(a));
+      }
+      if (S.sortBy === 'category') {
+        const ca = String(a.category || '未分類');
+        const cb = String(b.category || '未分類');
+        const ia = catOrder.has(ca) ? catOrder.get(ca) : 9999;
+        const ib = catOrder.has(cb) ? catOrder.get(cb) : 9999;
+        if (ia !== ib) return (ia - ib) * dir;
+        const lex = ca.localeCompare(cb, 'zh-Hant');
+        if (lex !== 0) return lex * dir;
+        return timeKey(b).localeCompare(timeKey(a));
+      }
+      // 預設：依時間排序
+      const tc = timeKey(a).localeCompare(timeKey(b));
+      if (tc !== 0) return tc * dir;
+      return ((a.updatedAt || 0) - (b.updatedAt || 0)) * dir;
+    });
+  }
+
+  function sortBarHtml() {
+    const items = [
+      { key: 'time', label: '時間' },
+      { key: 'amount', label: '金額' },
+      { key: 'category', label: '類型' }
+    ];
+    return `
+      <div class="sort-bar" role="group" aria-label="明細排序方式">
+        <span class="sort-lbl">排序：</span>
+        ${items.map(it => {
+          const active = S.sortBy === it.key;
+          const icon = active ? (S.sortDir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
+          return `<button type="button" class="${active ? 'on' : ''}" data-action="set-sort" data-sort="${it.key}" aria-pressed="${active}">
+            <span>${it.label}</span>
+            ${icon ? `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>` : ''}
+          </button>`;
+        }).join('')}
+      </div>`;
+  }
+
+  function setSort(field) {
+    if (!['time', 'amount', 'category'].includes(field)) return;
+    if (S.sortBy === field) {
+      S.sortDir = S.sortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      S.sortBy = field;
+      S.sortDir = field === 'category' ? 'asc' : 'desc';
+    }
+    render();
+  }
+
   function render() {
     if (!S.cur) return renderProjects();
     const p = S.cur, st = stats(p);
+    if (S.filter !== '全部' && !st.byCat[S.filter]) S.filter = '全部';
     const cats = [...p.categories];
     Object.keys(st.byCat).forEach(c => { if (!cats.includes(c)) cats.push(c); });
     const maxCat = Math.max(1, ...cats.map(c => st.byCat[c]?.sum || 0));
-    const rows = [...p.rows].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
-    const shown = S.filter === '全部' ? rows : rows.filter(r => (r.category || '未分類') === S.filter);
+    const filtered = S.filter === '全部' ? p.rows : p.rows.filter(r => (r.category || '未分類') === S.filter);
+    const shown = sortDisplayRows(filtered, p);
 
     $('#app').innerHTML = `
       <div class="project-bar">
@@ -1608,8 +1968,9 @@
             `<button type="button" class="${S.filter === c ? 'on' : ''}" data-action="set-filter" data-cat="${esc(c)}">${esc(c)}</button>`
           ).join('')}
         </div>
+        ${sortBarHtml()}
         ${shown.length ? shown.map(r => {
-          const thumbSrc = safeImgSrc(r.thumb);
+          const hasPhoto = hasRowPhoto(r, p.id);
           return `
             <div class="row" data-action="edit-row" data-id="${esc(r.id)}">
               <div class="main">
@@ -1626,7 +1987,7 @@
                   <b>${fmtNT(twdOf(p, r))}</b>
                   ${r.currency !== 'TWD' ? `<small>${esc(r.currency)} ${fmtNum(r.amount, r.currency)}</small>` : ''}
                 </div>
-                ${thumbSrc ? `<button type="button" class="attach-badge" data-action="view-row-img" data-id="${esc(r.id)}" title="檢視收據附件" aria-label="檢視收據附件"><span class="material-symbols-outlined">attach_file</span></button>` : ''}
+                ${hasPhoto ? `<button type="button" class="attach-badge" data-action="view-row-img" data-id="${esc(r.id)}" title="檢視收據附件" aria-label="檢視收據附件"><span class="material-symbols-outlined">attach_file</span></button>` : ''}
               </div>
             </div>`;
         }).join('') : '<div class="empty">還沒有資料，按下方「拍收據」開始記帳</div>'}
@@ -1659,25 +2020,97 @@
     toast('已標記為已付');
   }
 
-  /* ================= 專案列表（整合本機與雲端行程） ================= */
-  function cloudProjectsHtml() {
-    if (S.cloudLoading && !S.cloudList.length) {
-      return '<div class="muted" style="padding:8px 0;"><span class="spin"></span>讀取 Repo 雲端行程中…</div>';
+  /* ================= 專案列表（單一去重清單：整合本機與私有雲端行程） ================= */
+  function getUnifiedProjects() {
+    const hasToken = !!getGitHubToken();
+    const map = new Map();
+    (S.projects || []).forEach(p => {
+      if (!p || !p.id) return;
+      const st = stats(p);
+      let status = 'local';
+      let hasCloud = false;
+      if (p.cloudSynced) {
+        if (!hasToken) {
+          status = 'offline_cache';
+        } else if (S.cloudListLoaded) {
+          status = 'removed_remote';
+        } else {
+          status = 'synced';
+          hasCloud = true;
+        }
+      }
+      map.set(p.id, {
+        id: p.id,
+        name: p.name || p.id,
+        start: p.start || '',
+        end: p.end || '',
+        rowsCount: (p.rows || []).length,
+        totalTwd: st.total,
+        updated: p.updated || 0,
+        hasLocal: true,
+        hasCloud,
+        status
+      });
+    });
+    (S.cloudList || []).forEach(c => {
+      if (!c || !c.id) return;
+      const existing = map.get(c.id);
+      if (existing) {
+        existing.hasCloud = true;
+        existing.status = 'synced';
+        if ((c.updated || 0) > (existing.updated || 0)) {
+          existing.name = c.name || existing.name;
+          existing.start = c.start || existing.start;
+          existing.end = c.end || existing.end;
+          existing.rowsCount = c.rowsCount;
+          existing.totalTwd = c.totalTwd;
+          existing.updated = c.updated;
+        }
+      } else {
+        map.set(c.id, {
+          id: c.id,
+          name: c.name || c.id,
+          start: c.start || '',
+          end: c.end || '',
+          rowsCount: c.rowsCount || 0,
+          totalTwd: c.totalTwd || 0,
+          updated: c.updated || 0,
+          hasLocal: false,
+          hasCloud: true,
+          status: 'cloud'
+        });
+      }
+    });
+    return [...map.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  }
+
+  function unifiedProjectsHtml() {
+    const items = getUnifiedProjects();
+    if (S.cloudLoading && !items.length) {
+      return '<div class="muted" style="padding:8px 0;"><span class="spin"></span>讀取私有雲端行程中…</div>';
     }
-    if (!S.cloudList.length) {
-      return '<div class="muted" style="padding:6px 0;">雲端目前沒有進行中的行程。匯入 Excel 後即可自動存放至雲端供跨裝置同步。</div>';
+    if (!items.length) {
+      return '<div class="empty">尚無旅行專案，可點下方「新專案」或「從 Excel 建立」開始記帳</div>';
     }
-    return `<div class="plist">${S.cloudList.map(c => {
-      const hasLocal = S.projects.some(p => p.id === c.id);
-      return `<div class="p" data-action="pull-cloud-project" data-id="${esc(c.id)}">
+    return `<div class="plist">${items.map(it => {
+      const action = it.hasLocal ? 'select-project' : 'pull-cloud-project';
+      const badge = it.status === 'synced'
+        ? '<span class="pill" style="background:#e9f5ec;color:#2f9e44">☁️ 已同步</span>'
+        : it.status === 'cloud'
+          ? '<span class="pill" style="background:#e3f3f5;color:#0b7285">☁️ 雲端</span>'
+          : it.status === 'removed_remote'
+            ? '<span class="pill" style="background:#fff4e6;color:#c2410c">☁️ 雲端已移除</span>'
+            : it.status === 'offline_cache'
+              ? '<span class="pill" style="background:#f1f5f9;color:#5b6b85">本機快取</span>'
+              : '<span class="pill" style="background:#f1f5f9;color:#5b6b85">僅本機</span>';
+      return `<div class="p" data-action="${action}" data-id="${esc(it.id)}">
         <div class="main">
-          <b>${esc(c.name)}</b>
-          <div class="muted">${c.rowsCount} 筆・${fmtNT(c.totalTwd)}${c.start ? '・' + esc(c.start) : ''}${c.updated ? '・更新 ' + fmtTimeShort(c.updated) : ''}</div>
+          <b>${esc(it.name)}</b>
+          <div class="muted">${it.rowsCount} 筆・${fmtNT(it.totalTwd)}${it.start ? '・' + esc(it.start) : ''}${it.updated ? '・更新 ' + fmtTimeShort(it.updated) : ''}</div>
         </div>
-        <span class="pill" style="background:#e3f3f5;color:#0b7285">${hasLocal ? '同步更新' : '☁️ 載入'}</span>
-        <button type="button" class="btn small danger" data-action="open-delete-cloud" data-id="${esc(c.id)}" title="刪除雲端這份資料">
-          <span class="material-symbols-outlined">delete_outline</span>
-        </button>
+        ${badge}
+        ${S.cur && S.cur.id === it.id ? '<span class="pill" style="background:#dbeafe;color:#1e40af">目前</span>' : ''}
+        ${it.hasCloud ? `<button type="button" class="btn small danger" data-action="open-delete-cloud" data-id="${esc(it.id)}" title="刪除雲端這份資料"><span class="material-symbols-outlined">delete_outline</span></button>` : '<span class="material-symbols-outlined" style="color:var(--ink-muted);">chevron_right</span>'}
       </div>`;
     }).join('')}</div>`;
   }
@@ -1686,15 +2119,10 @@
     $('#app').innerHTML = `
       <section class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h3 style="margin:0;"><span class="material-symbols-outlined">cloud</span><span>Repo 雲端行程（跨裝置連動）</span></h3>
+          <h3 style="margin:0;"><span class="material-symbols-outlined">luggage</span><span>旅行專案</span></h3>
           <button type="button" class="btn small" data-action="refresh-cloud-list"><span class="material-symbols-outlined">refresh</span><span>重新整理</span></button>
         </div>
-        ${cloudProjectsHtml()}
-      </section>
-
-      <section class="card">
-        <h3><span class="material-symbols-outlined">luggage</span><span>本機旅行專案</span></h3>
-        ${projectListHtml()}
+        ${unifiedProjectsHtml()}
       </section>
 
       <div class="btns">
@@ -1704,36 +2132,14 @@
       </div>`;
   }
 
-  function projectListHtml() {
-    const ps = [...S.projects].sort((a, b) => b.updated - a.updated);
-    if (!ps.length) return '<div class="empty">本機尚無專案，可從上方「Repo 雲端行程」載入或從 Excel 建立</div>';
-    return `<div class="plist">${ps.map(p => {
-      const st = stats(p);
-      const inCloud = !!(p.cloudSynced || S.cloudList.some(x => x.id === p.id));
-      return `<div class="p" data-action="select-project" data-id="${esc(p.id)}">
-        <div class="main">
-          <b>${esc(p.name)}</b>
-          <div class="muted">${p.rows.length} 筆・${fmtNT(st.total)}${p.start ? '・' + esc(p.start) : ''}</div>
-        </div>
-        ${inCloud ? '<span class="pill" style="background:#e9f5ec;color:#2f9e44">☁️ 雲端</span>' : ''}
-        ${S.cur && S.cur.id === p.id ? '<span class="pill" style="background:#dbeafe;color:#1e40af">目前</span>' : ''}
-        <span class="material-symbols-outlined" style="color:var(--ink-muted);">chevron_right</span>
-      </div>`;
-    }).join('')}</div>`;
-  }
-
   function openProjects() {
-    sheet('旅行專案與雲端行程', `
-      <div class="card" style="padding:12px;">
+    sheet('旅行專案', `
+      <div class="card" style="padding:12px;margin-bottom:0;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <h3 style="margin:0;"><span class="material-symbols-outlined">cloud</span><span>Repo 雲端行程</span></h3>
+          <h3 style="margin:0;"><span class="material-symbols-outlined">luggage</span><span>全部旅行專案（本機／雲端整合）</span></h3>
           <button type="button" class="btn small" data-action="refresh-cloud-list"><span class="material-symbols-outlined">refresh</span><span>重新整理</span></button>
         </div>
-        ${cloudProjectsHtml()}
-      </div>
-      <div class="card" style="padding:12px;margin-bottom:0;">
-        <h3><span class="material-symbols-outlined">luggage</span><span>本機專案</span></h3>
-        ${projectListHtml()}
+        <div id="unifiedProjectsSheetBox">${unifiedProjectsHtml()}</div>
       </div>
     `, [
       { label: '新專案', icon: 'add', cls: 'pri', fn: () => { closeSheet(); createProject(); } },
@@ -1750,7 +2156,13 @@
     S.syncMsg = '';
     Prefs.save({ lastProject: id });
     render();
-    if (S.cur) refreshCloudList({ silent: true, autoMergeCurrent: true });
+    if (S.cur) {
+      refreshCloudList({ silent: true, autoMergeCurrent: true });
+      if (getGitHubToken()) {
+        syncPendingPhotos(S.cur);
+        flushPendingDeletePhotos(S.cur);
+      }
+    }
   }
 
   async function createProject() {
@@ -1887,7 +2299,9 @@
 
   async function deleteProject() {
     if (!confirm(`確定刪除本機的「${S.cur.name}」？（不會影響雲端檔案，若要一併刪雲端請點「刪除雲端這份資料」）`)) return;
+    const pid = safeProjectId(S.cur.id);
     await DB.del(S.cur.id);
+    if (pid) await DB.delFilesByPrefix(`photo:${pid}:`);
     S.projects = S.projects.filter(p => p.id !== S.cur.id);
     S.cur = null;
     Prefs.save({ lastProject: null });
@@ -1908,9 +2322,8 @@
       </div>
       <div class="notice-box ${hasGitHub ? '' : 'warn'}">
         ${hasGitHub
-          ? `<strong>☁️ GitHub 雲端同步已連動</strong><br />儲存於 <code>${esc(CLOUD_OWNER)}/${esc(CLOUD_REPO)}</code> 的獨立分支 <code>${esc(CLOUD_BRANCH)}</code>（僅同步文字帳務，不上傳收據照片）。`
-          : `<strong>☁️ 尚未設定 GitHub 雲端同步 Token</strong><br />讀取雲端行程免金鑰；若要在匯入 Excel 或拍收據後自動寫回雲端／刪除雲端資料，請至首頁「金鑰保險箱」新增 <code>github_sync_token</code>（Fine-grained PAT 僅開 <code>sutools</code> Contents 讀寫權限）。`}
-        <div class="muted" style="margin-top:6px;">⚠️ 提醒：此 Repo 為公開專案，請勿在備註填寫信用卡號或敏感個資。</div>
+          ? `<strong>🔒 GitHub 私有倉儲雲端同步已連動</strong><br />帳務與清晰收據附件（${RECEIPT_STORE_MAX_EDGE}px）隔離存放於 Private Repo <code>${esc(CLOUD_OWNER)}/${esc(CLOUD_REPO)}</code>（<code>${esc(CLOUD_DIR)}</code>），跨裝置點擊迴紋針即可檢視原圖並支援連同照片匯出 Excel。`
+          : `<strong>🔒 尚未設定 GitHub 同步 Token</strong><br />請至工具箱首頁「金鑰保險箱」設定 <code>github_sync_token</code>（已授權 Private Repo <code>${esc(CLOUD_REPO)}</code> 的 Contents 讀寫權限）以啟用跨裝置與收據同步。`}
       </div>
       <div class="btns" style="margin-bottom:16px;">
         <button type="button" class="btn small" data-action="test-api"><span class="material-symbols-outlined">wifi_tethering</span><span>測試 Gemini 連線</span></button>
@@ -1926,7 +2339,7 @@
           <button type="button" class="btn small danger" data-action="clear-tpl"><span class="material-symbols-outlined">restart_alt</span><span>改用預設</span></button>
         </div>
       </div>
-      <div class="muted" style="margin-top:12px;">v${APP_VER}・本機存於 IndexedDB，雲端同步於獨立資料分支 <code>${esc(CLOUD_BRANCH)}</code>。</div>
+      <div class="muted" style="margin-top:12px;">v${APP_VER}・本機存於 IndexedDB，雲端隔離存於私有倉儲 <code>${esc(CLOUD_OWNER)}/${esc(CLOUD_REPO)}</code>。</div>
     `, [{ label: '完成', cls: 'pri', fn: closeSheet }]);
     refreshTplStatus();
   }
@@ -2150,16 +2563,20 @@
 
   async function prepImage(file) {
     const img = await loadImg(file);
-    const full = resize(img, 2000, 0.85);
-    const thumb = resize(img, 240, 0.7);
-    URL.revokeObjectURL(img.src);
-    return { b64: full.split(',')[1], thumb };
+    try {
+      const aiFull = resize(img, RECEIPT_AI_MAX_EDGE, RECEIPT_AI_QUALITY);
+      const photoDataUrl = resize(img, RECEIPT_STORE_MAX_EDGE, RECEIPT_STORE_QUALITY);
+      const thumb = resize(img, 240, 0.7);
+      return { b64: aiFull.split(',')[1], photoDataUrl, thumb };
+    } finally {
+      URL.revokeObjectURL(img.src);
+    }
   }
 
   /* ================= 辨識結果卡片（局部更新，不打斷輸入與鍵盤） ================= */
   function startRecognize() {
     const p = S.cur, sys = buildPrompt(p);
-    S.cards = S.tray.map((t, i) => ({ id: uid(), photo: i + 1, thumb: t.thumb, b64: t.b64, status: 'loading', data: null, err: '' }));
+    S.cards = S.tray.map((t, i) => ({ id: uid(), photo: i + 1, thumb: t.thumb, b64: t.b64, photoDataUrl: t.photoDataUrl, status: 'loading', data: null, err: '' }));
     S.tray = [];
     drawReview();
 
@@ -2303,6 +2720,7 @@
   }
 
   async function commitCards() {
+    if (S.committingCards) return;
     if (S.cards.some(c => c.status === 'loading')) return toast('還在辨識中，請稍候');
     syncCardInputs();
     const bad = S.cards.find(c => c.data.amount === '' || isNaN(parseFloat(c.data.amount)) || !c.data.category);
@@ -2311,34 +2729,63 @@
       document.querySelector(`.rcard[data-id="${CSS.escape(bad.id)}"]`)?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    const now = Date.now();
-    let added = 0, updated = 0;
-    S.cards.forEach(c => {
-      const d = c.data;
-      const row = d.target && S.cur.rows.find(r => r.id === d.target);
-      if (row) {
-        row.paid = '已付';
-        row.amount = parseFloat(d.amount);
-        row.currency = d.currency;
-        row.thumb = c.thumb;
-        const add = [`實付 ${d.date.slice(5).replace('-', '/')}${d.time ? ' ' + d.time : ''}`, d.note].filter(Boolean).join('・');
-        row.note = [row.note, add].filter(Boolean).join('；');
-        row.updatedAt = now;
-        updated++;
-        return;
-      }
-      S.cur.rows.push({
-        id: uid(), date: d.date, time: d.time || '', category: d.category, item: d.item,
-        currency: d.currency, amount: parseFloat(d.amount), paid: d.paid || '已付',
-        note: d.note || '', thumb: c.thumb, source: 'receipt', updatedAt: now
+    S.committingCards = true;
+    try {
+      const now = Date.now();
+      let added = 0, updated = 0;
+      const photosToPersist = [];
+      const curPid = safeProjectId(S.cur.id);
+      const snapshotCards = S.cards;
+      S.cards = [];
+
+      snapshotCards.forEach(c => {
+        const d = c.data;
+        const storeImg = safeImgSrc(c.photoDataUrl || (c.b64 ? 'data:image/jpeg;base64,' + c.b64 : '') || c.thumb);
+        const row = d.target && S.cur.rows.find(r => r.id === d.target);
+        if (row) {
+          row.paid = '已付';
+          row.amount = parseFloat(d.amount);
+          row.currency = d.currency;
+          const pp = storeImg ? buildPhotoPath(curPid, row.id) : '';
+          if (pp && storeImg) {
+            row.photoPath = pp;
+            delete row.thumb;
+            photosToPersist.push({ rowId: row.id, photoPath: pp, dataUrl: storeImg });
+          }
+          const add = [`實付 ${d.date.slice(5).replace('-', '/')}${d.time ? ' ' + d.time : ''}`, d.note].filter(Boolean).join('・');
+          row.note = [row.note, add].filter(Boolean).join('；');
+          row.updatedAt = now;
+          updated++;
+          return;
+        }
+        const newId = uid();
+        const pp = storeImg ? buildPhotoPath(curPid, newId) : '';
+        if (pp && storeImg) {
+          photosToPersist.push({ rowId: newId, photoPath: pp, dataUrl: storeImg });
+        }
+        S.cur.rows.push({
+          id: newId, date: d.date, time: d.time || '', category: d.category, item: d.item,
+          currency: d.currency, amount: parseFloat(d.amount), paid: d.paid || '已付',
+          note: d.note || '', ...(pp ? { photoPath: pp } : {}), source: 'receipt', updatedAt: now
+        });
+        added++;
       });
-      added++;
-    });
-    S.cards = [];
-    await save({ silent: true });
-    closeSheet();
-    render();
-    toast(`新增 ${added} 筆${updated ? `、更新 ${updated} 筆預訂` : ''}`);
+
+      // 先將清晰收據原圖（1024px/Q0.78）寫入本機 IndexedDB，再由 save -> syncProjectById 統一背景上傳
+      for (const item of photosToPersist) {
+        const fk = photoFileKey(curPid, item.rowId);
+        if (fk) {
+          try { await DB.putFile(fk, { dataUrl: item.dataUrl, uploaded: false, updatedAt: now }); } catch (_) {}
+        }
+      }
+
+      await save({ silent: true, forceCloud: !!getGitHubToken() });
+      closeSheet();
+      render();
+      toast(`新增 ${added} 筆${updated ? `、更新 ${updated} 筆預訂` : ''}`);
+    } finally {
+      S.committingCards = false;
+    }
   }
 
   /* ================= 手動新增 / 編輯 ================= */
@@ -2349,40 +2796,88 @@
       : { id: null, date: todayStr(), time: '', item: '', amount: '', currency: p.defaultCurrency || 'JPY', category: '', paid: '已付', note: '' };
     if (id && !r) return;
     const c = { id: 'edit', data: { ...r } };
-    const thumbSrc = safeImgSrc(r.thumb);
+    const hasPhoto = hasRowPhoto(r, p.id);
     sheet(id ? '編輯明細' : '手動新增', `
       <div class="rcard" data-id="edit">
-        ${thumbSrc ? `<img src="${thumbSrc}" style="width:72px;border-radius:8px;margin-bottom:8px;border:1px solid var(--line-default);" alt="收據縮圖" />` : ''}
+        ${hasPhoto ? `<div id="editPhotoBox" style="margin-bottom:8px;"><span class="muted"><span class="spin"></span>載入收據附件中…</span></div>` : ''}
         ${cardFields(c, p)}
       </div>`, [
       ...(id ? [{
         label: '刪除', cls: 'danger', fn: async () => {
+          if (S.savingRow) return;
           if (!confirm('確定刪除這筆明細？')) return;
-          p.rows = p.rows.filter(x => x.id !== id);
-          if (!Array.isArray(p.deletedIds)) p.deletedIds = [];
-          if (!p.deletedIds.includes(id)) p.deletedIds.push(id);
-          await save({ silent: true });
-          closeSheet();
-          render();
+          S.savingRow = true;
+          try {
+            const delPhotoPath = isProjectPhotoPath(p.id, r.photoPath) ? safePhotoPath(r.photoPath) : '';
+            const fk = photoFileKey(p.id, id);
+            p.rows = p.rows.filter(x => x.id !== id);
+            if (!Array.isArray(p.deletedIds)) p.deletedIds = [];
+            if (!p.deletedIds.includes(id)) p.deletedIds.push(id);
+            if (fk) { try { await DB.delFile(fk); } catch (_) {} }
+            if (delPhotoPath) {
+              if (!Array.isArray(p.pendingDeletePhotos)) p.pendingDeletePhotos = [];
+              if (!p.pendingDeletePhotos.includes(delPhotoPath)) p.pendingDeletePhotos.push(delPhotoPath);
+              if (getGitHubToken()) {
+                Cloud.deletePhoto(delPhotoPath).then(() => {
+                  if (Array.isArray(p.pendingDeletePhotos)) {
+                    p.pendingDeletePhotos = p.pendingDeletePhotos.filter(x => x !== delPhotoPath);
+                    saveLocal(p, true).catch(() => {});
+                  }
+                }).catch(() => {});
+              }
+            }
+            await save({ silent: true });
+            closeSheet();
+            render();
+          } finally {
+            S.savingRow = false;
+          }
         }
       }] : []),
       { label: '取消', fn: closeSheet },
       {
         label: '儲存', cls: 'pri', fn: async () => {
+          if (S.savingRow) return;
           const d = {};
           document.querySelectorAll('.rcard[data-id="edit"] [data-k]').forEach(i => d[i.dataset.k] = i.value);
           if (d.amount === '' || isNaN(parseFloat(d.amount))) return toast('請填寫金額');
           if (!d.category) return toast('請選擇分類');
-          d.amount = parseFloat(d.amount);
-          d.updatedAt = Date.now();
-          if (id) Object.assign(r, d);
-          else p.rows.push({ id: uid(), ...d, source: 'manual' });
-          await save({ silent: true });
-          closeSheet();
-          render();
+          S.savingRow = true;
+          try {
+            d.amount = parseFloat(d.amount);
+            d.updatedAt = Date.now();
+            if (id) Object.assign(r, d);
+            else p.rows.push({ id: uid(), ...d, source: 'manual' });
+            await save({ silent: true });
+            closeSheet();
+            render();
+          } finally {
+            S.savingRow = false;
+          }
         }
       }
     ]);
+
+    if (hasPhoto && id) {
+      const targetRowId = id;
+      loadRowPhoto(p.id, r).then(url => {
+        const box = $('#editPhotoBox');
+        if (!box) return;
+        if (url) {
+          box.textContent = '';
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = '收據附件預覽（點擊放大）';
+          img.title = '點擊放大檢視';
+          img.dataset.action = 'view-row-img';
+          img.dataset.id = targetRowId;
+          img.style.cssText = 'width:84px;max-height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line-default);cursor:zoom-in;display:block;';
+          box.appendChild(img);
+        } else {
+          box.innerHTML = '<span class="muted">無法載入收據附件（請確認網路與 GitHub Token）</span>';
+        }
+      });
+    }
   }
 
   /* ================= Excel：版面偵測與匯入匯出（完整保留原有相容性） ================= */
@@ -2585,12 +3080,12 @@
     const ws = wb.addWorksheet('旅費明細', { views: [{ showGridLines: false }] });
     const rows = blank ? [] : sortedRows(p);
     [12, 10, 32, 9, 13, 13, 8, 42].forEach((w, i) => ws.getColumn(i + 1).width = w);
-    ws.getCell('A1').value = p.name; ws.getCell('A1').font = { bold: true, size: 16 };
-    ws.getCell('A2').value = [p.start && p.end ? `${p.start} – ${p.end}` : '', `${p.people} 人`, `${p.days} 天`].filter(Boolean).join('　');
+    ws.getCell('A1').value = safeExcelText(p.name) || '旅費明細'; ws.getCell('A1').font = { bold: true, size: 16 };
+    ws.getCell('A2').value = safeExcelText([p.start && p.end ? `${p.start} – ${p.end}` : '', `${p.people} 人`, `${p.days} 天`].filter(Boolean).join('　'));
     ws.getCell('A2').font = { color: { argb: 'FF6B7280' } };
     ws.getCell('A4').value = '幣別'; ws.getCell('B4').value = '匯率'; styleHeader([ws.getCell('A4'), ws.getCell('B4')]);
     const R = Math.max(p.rates.length + 1, 4); const rS = 5, rE = rS + R - 1;
-    p.rates.forEach((r, i) => { ws.getCell(rS + i, 1).value = r.code; ws.getCell(rS + i, 2).value = r.rate; });
+    p.rates.forEach((r, i) => { ws.getCell(rS + i, 1).value = safeExcelText(r.code); ws.getCell(rS + i, 2).value = r.rate; });
     for (let r = rS; r <= rE; r++) {
       ws.getCell(r, 1).alignment = { horizontal: 'center' };
       ws.getCell(r, 2).alignment = { horizontal: 'center' };
@@ -2607,7 +3102,7 @@
     const st = stats({ ...p, rows });
     cats.forEach((c, i) => {
       const r = 5 + i, v = st.byCat[c] || { sum: 0, n: 0 };
-      ws.getCell(r, 4).value = c; ws.getCell(r, 4).alignment = { horizontal: 'center' };
+      ws.getCell(r, 4).value = safeExcelText(c); ws.getCell(r, 4).alignment = { horizontal: 'center' };
       ws.getCell(r, 5).value = { formula: `SUMIF(${B},D${r},${F})`, result: v.sum };
       ws.getCell(r, 6).value = { formula: `COUNTIF(${B},D${r})`, result: v.n }; ws.getCell(r, 6).alignment = { horizontal: 'center' };
       ws.getCell(r, 7).value = { formula: `IF($E$${catTot}=0,0,E${r}/$E$${catTot})`, result: st.total ? v.sum / st.total : 0 };
@@ -2623,7 +3118,7 @@
     statLabels.forEach((l, i) => {
       rowOf[l] = sS + 1 + i;
       const c = ws.getCell(sS + 1 + i, 1);
-      c.value = l; c.alignment = { horizontal: 'center' }; c.font = { color: { argb: 'FF6B7280' } };
+      c.value = safeExcelText(l); c.alignment = { horizontal: 'center' }; c.font = { color: { argb: 'FF6B7280' } };
     });
     const put = (l, f, res, fmt = '"NT$"#,##0') => {
       const c = ws.getCell(rowOf[l], 2);
@@ -2632,7 +3127,7 @@
       return c;
     };
     put('總計', `SUM(${F})`, st.total).font = { bold: true, size: 12, color: { argb: 'FF1D4ED8' } };
-    p.personal.forEach(c => put(c, `SUMIF(${B},"${c}",${F})`, st.personal[c] || 0));
+    p.personal.forEach(c => put(c, `SUMIF(${B},A${rowOf[c]},${F})`, st.personal[c] || 0));
     put('公共花費', `B${rowOf['總計']}-${p.personal.map(c => 'B' + rowOf[c]).join('-') || 0}`, st.pub).font = { bold: true, size: 12, color: { argb: 'FF15803D' } };
     ws.getCell(rowOf['公共花費'], 1).border = { top: THIN }; ws.getCell(rowOf['公共花費'], 2).border = { top: THIN };
     [['人數', p.people], ['天數', p.days]].forEach(([l, v]) => {
@@ -2653,7 +3148,7 @@
   function colorize(ws, p, catCol, payCol, d1, dEnd, catRange) {
     const rule = (ref, first, val, [bg, fg]) => ws.addConditionalFormatting({
       ref, rules: [{
-        type: 'expression', formulae: [`${first}="${val}"`], stopIfTrue: true,
+        type: 'expression', formulae: [`${first}="${escExcelFormulaStr(val)}"`], stopIfTrue: true,
         style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FF' + bg.slice(1).toUpperCase() } }, font: { bold: true, color: { argb: 'FF' + fg.slice(1).toUpperCase() } } }
       }]
     });
@@ -2661,8 +3156,9 @@
     if (catCol) {
       const L = colL(catCol);
       cats.forEach(c => { const col = catColor(c, p); rule(`${L}${d1}:${L}${dEnd}`, `$${L}${d1}`, c, col); if (catRange) rule(catRange.ref, catRange.first, c, col); });
-      const list = '"' + cats.join(',') + '"';
-      if (list.length < 250) for (let r = d1; r <= Math.min(dEnd, d1 + 400); r++) ws.getCell(r, catCol).dataValidation = { type: 'list', allowBlank: true, formulae: [list] };
+      const safeCats = cats.map(c => String(c).replace(/[",]/g, '')).filter(Boolean);
+      const list = '"' + safeCats.join(',') + '"';
+      if (safeCats.length && list.length < 250) for (let r = d1; r <= Math.min(dEnd, d1 + 400); r++) ws.getCell(r, catCol).dataValidation = { type: 'list', allowBlank: true, formulae: [list] };
     }
     if (payCol) {
       const L = colL(payCol);
@@ -2690,27 +3186,153 @@
         return c;
       };
       set('date', r.date ? excelDate(r.date, r.time) : null, r.time ? 'm/d hh:mm' : 'm/d');
-      set('category', r.category || null); set('item', r.item || null); set('currency', r.currency || null);
+      set('category', safeExcelText(r.category)); set('item', safeExcelText(r.item)); set('currency', safeExcelText(r.currency));
       set('amount', +r.amount || 0, '#,##0.00');
       if (cols.twd) {
         const A = colL(cols.amount || 5), D = colL(cols.currency || 4);
         set('twd', rateCodes ? { formula: `IFERROR(ROUND(${A}${n}*INDEX(${rateVals},MATCH(${D}${n},${rateCodes},0)),0),0)`, result: twdOf(p, r) } : twdOf(p, r), '#,##0');
       }
-      set('paid', r.paid || null); set('note', r.note || null);
+      set('paid', safeExcelText(r.paid)); set('note', safeExcelText(r.note));
       if (cols.note) ws.getCell(n, cols.note).alignment = { wrapText: true, vertical: 'top' };
     });
   }
-  async function fillTemplate(buf, p) {
+
+  function normalizeExcelImage(dataUrl) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth || 800;
+        const h = img.naturalHeight || 1000;
+        // 若為非 PNG/JPEG 格式（例如舊 WebP），轉為標準 JPEG 以確保 Excel 100% 相容
+        if (/^data:image\/(jpe?g|png);base64,/i.test(dataUrl)) {
+          const ext = /^data:image\/png/i.test(dataUrl) ? 'png' : 'jpeg';
+          return resolve({ dataUrl, ext, w, h });
+        }
+        try {
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0);
+          resolve({ dataUrl: c.toDataURL('image/jpeg', 0.85), ext: 'jpeg', w, h });
+        } catch (_) {
+          resolve({ dataUrl, ext: 'jpeg', w, h });
+        }
+      };
+      img.onerror = () => resolve({ dataUrl, ext: 'jpeg', w: 800, h: 1000 });
+      img.src = dataUrl;
+    });
+  }
+
+  // 在 Excel 活頁簿建立第 2 分頁《收據附件》，並於主明細表右側加入原生雙向 HYPERLINK 公式超連結
+  async function attachReceiptPhotosSheet(wb, mainWs, rows, headerRow, targetPhotoCol, p, photoMap) {
+    const sheetTitle = '收據附件';
+    // 先清理可能殘留於自訂範本中的同名舊分頁
+    const existingSheet = wb.getWorksheet(sheetTitle);
+    if (existingSheet) wb.removeWorksheet(existingSheet.id);
+    if (!photoMap || photoMap.size === 0) return;
+
+    const photoCol = targetPhotoCol;
+    mainWs.getColumn(photoCol).width = 18;
+    const hdrCell = mainWs.getCell(headerRow, photoCol);
+    hdrCell.value = '收據附件';
+    styleHeader([hdrCell]);
+
+    // 若主表有設定 autoFilter，同步擴展涵蓋「收據附件」欄
+    if (mainWs.autoFilter && mainWs.autoFilter.to && mainWs.autoFilter.to.column < photoCol) {
+      mainWs.autoFilter = {
+        from: mainWs.autoFilter.from,
+        to: { row: mainWs.autoFilter.to.row, column: photoCol }
+      };
+    }
+
+    const wsPhotos = wb.addWorksheet(sheetTitle, { views: [{ showGridLines: true }] });
+    wsPhotos.getColumn(1).width = 24;
+    wsPhotos.getColumn(2).width = 24;
+    wsPhotos.getColumn(3).width = 24;
+    wsPhotos.getColumn(4).width = 18;
+
+    const safeMainSheetRef = String(mainWs.name || '旅費明細').replace(/'/g, "''");
+    const MAX_W = 560;
+    const MAX_H = 720;
+    const ROW_PT = 20;
+    const PX_PER_ROW = 26.67; // 20pt 約等於 26.67px
+
+    let cursorRow = 1;
+    let seq = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const origRow = headerRow + 1 + i;
+      const dataUrl = photoMap.get(r.id);
+      const linkCell = mainWs.getCell(origRow, photoCol);
+      linkCell.border = { top: THIN, left: THIN, bottom: THIN, right: THIN };
+      linkCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      if (!dataUrl) {
+        linkCell.value = null;
+        continue;
+      }
+
+      seq++;
+      const targetRow = cursorRow;
+      // 主表超連結（原生 Excel HYPERLINK 公式，跨平台 Excel / Numbers / LibreOffice 通用）
+      linkCell.value = {
+        formula: `HYPERLINK("#'${sheetTitle}'!A${targetRow}","📎 點此檢視收據")`,
+        result: '📎 點此檢視收據'
+      };
+      linkCell.font = { color: { argb: 'FF0B7285' }, underline: true, bold: true };
+
+      // 附件分頁標題橫條 + 返回主表超連結
+      const imgMeta = await normalizeExcelImage(dataUrl);
+      const scale = Math.min(1, MAX_W / Math.max(1, imgMeta.w), MAX_H / Math.max(1, imgMeta.h));
+      const drawW = Math.max(120, Math.round(imgMeta.w * scale));
+      const drawH = Math.max(120, Math.round(imgMeta.h * scale));
+
+      const infoText = safeExcelText(
+        `#${seq} ｜ ${r.date || ''}${r.time ? ' ' + r.time : ''} ｜ ${r.category || '未分類'} ｜ ${r.item || '(未命名)'} ｜ ${r.currency || 'JPY'} ${fmtNum(r.amount, r.currency)} (${fmtNT(twdOf(p, r))})`
+      );
+      wsPhotos.mergeCells(cursorRow, 1, cursorRow, 3);
+      const titleCell = wsPhotos.getCell(cursorRow, 1);
+      titleCell.value = infoText;
+      titleCell.font = { bold: true, size: 11, color: { argb: 'FF17233B' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE3F3F5' } };
+      titleCell.alignment = { vertical: 'middle', indent: 1 };
+
+      const backCell = wsPhotos.getCell(cursorRow, 4);
+      backCell.value = {
+        formula: `HYPERLINK("#'${safeMainSheetRef}'!A${origRow}","↩ 返回明細")`,
+        result: '↩ 返回明細'
+      };
+      backCell.font = { color: { argb: 'FF0B7285' }, underline: true, bold: true };
+      backCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE3F3F5' } };
+      backCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      wsPhotos.getRow(cursorRow).height = 24;
+
+      const imgStartRow = cursorRow + 1;
+      const imgId = wb.addImage({ base64: imgMeta.dataUrl, extension: imgMeta.ext });
+      wsPhotos.addImage(imgId, {
+        tl: { col: 0, row: imgStartRow - 1 },
+        ext: { width: drawW, height: drawH }
+      });
+
+      // 多加 1 列安全緩衝，避免高 DPI / macOS 渲染下圖片底緣微貼下一張標題
+      const spanRows = Math.max(4, Math.ceil(drawH / PX_PER_ROW)) + 1;
+      for (let rr = imgStartRow; rr < imgStartRow + spanRows; rr++) {
+        wsPhotos.getRow(rr).height = ROW_PT;
+      }
+      cursorRow = imgStartRow + spanRows + 1;
+    }
+  }
+
+  async function fillTemplate(buf, p, photoMap) {
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); const L = findLayout(wb);
     if (!L) throw new Error('範本找不到明細表頭');
     const { ws, headerRow, cols } = L; const rows = sortedRows(p);
-    if (typeof str(ws.getCell(1, 1).value) === 'string' && str(ws.getCell(1, 1).value)) ws.getCell(1, 1).value = p.name;
+    if (typeof str(ws.getCell(1, 1).value) === 'string' && str(ws.getCell(1, 1).value)) ws.getCell(1, 1).value = safeExcelText(p.name);
     let rateCodes = null, rateVals = null;
     if (L.rate) {
       const r0 = L.rate.row + 1, c0 = L.rate.col; let n = 0;
       while (n < 20) { const v = str(ws.getCell(r0 + n, c0).value); if (!v || typeof v !== 'string' || !/^[A-Z]{3}$/.test(v)) break; n++; }
       const slots = Math.max(n, p.rates.length);
-      for (let i = 0; i < slots; i++) { const r = p.rates[i]; ws.getCell(r0 + i, c0).value = r ? r.code : null; ws.getCell(r0 + i, c0 + 1).value = r ? r.rate : null; }
+      for (let i = 0; i < slots; i++) { const r = p.rates[i]; ws.getCell(r0 + i, c0).value = r ? safeExcelText(r.code) : null; ws.getCell(r0 + i, c0 + 1).value = r ? r.rate : null; }
       const end = r0 + Math.max(slots, 1) - 1;
       rateCodes = `$${colL(c0)}$${r0}:$${colL(c0)}$${end}`;
       rateVals = `$${colL(c0 + 1)}$${r0}:$${colL(c0 + 1)}$${end}`;
@@ -2726,13 +3348,26 @@
         if (typeof v === 'string' && v) listed.push(v); else blanks.push(r);
       }
       const used = [...new Set(rows.map(r => r.category).filter(Boolean))].filter(c => !listed.includes(c));
-      used.slice(0, blanks.length).forEach((c, i) => ws.getCell(blanks[i], cb.col).value = c);
+      used.slice(0, blanks.length).forEach((c, i) => ws.getCell(blanks[i], cb.col).value = safeExcelText(c));
     }
+    // 偵測自訂範本表頭實際最後非空欄（若已存在「收據附件」欄則重用並清空舊連結，避免碰撞使用者自訂欄）
+    let existingPhotoCol = 0;
+    let lastHeaderCol = Math.max(...Object.values(cols), 8);
+    const hRowObj = ws.getRow(headerRow);
+    for (let c = 1; c <= Math.max(ws.columnCount, lastHeaderCol + 5); c++) {
+      const hTxt = String(str(hRowObj.getCell(c).value) || '').trim();
+      if (!hTxt) continue;
+      if (hTxt === '收據附件') existingPhotoCol = c;
+      if (c > lastHeaderCol) lastHeaderCol = c;
+    }
+    const targetPhotoCol = existingPhotoCol || (lastHeaderCol + 1);
+    const colsToClear = existingPhotoCol ? [...Object.values(cols), existingPhotoCol] : Object.values(cols);
     const styleRow = {}; for (const [k, c] of Object.entries(cols)) styleRow[k] = ws.getCell(headerRow + 1, c).style;
-    for (let r = headerRow + 1; r <= ws.rowCount; r++) for (const c of Object.values(cols)) ws.getCell(r, c).value = null;
+    for (let r = headerRow + 1; r <= ws.rowCount; r++) for (const c of colsToClear) ws.getCell(r, c).value = null;
     writeDetailRows(ws, rows, p, headerRow + 1, cols, rateCodes, rateVals, styleRow);
     colorize(ws, p, cols.category, cols.paid, headerRow + 1, headerRow + Math.max(rows.length, 1) + 300,
       cb ? { ref: `${colL(cb.col)}${cb.row + 1}:${colL(cb.col)}${headerRow - 1}`, first: `$${colL(cb.col)}${cb.row + 1}` } : null);
+    await attachReceiptPhotosSheet(wb, ws, rows, headerRow, targetPhotoCol, p, photoMap);
     return wb;
   }
   async function downloadWb(wb, name) {
@@ -2751,15 +3386,58 @@
   }
   const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() || 'trip';
   async function exportXlsx() {
+    if (S.exporting) return;
+    S.exporting = true;
     try {
       toast('準備匯出 Excel…');
       await ensureExcelJS();
+      const p = S.cur;
+      if (!p) return;
+      const rows = sortedRows(p);
+      const withPhotos = rows.filter(r => hasRowPhoto(r, p.id));
+      const photoMap = new Map();
+      let missed = 0;
+
+      if (withPhotos.length > 0) {
+        if (withPhotos.length > 60) {
+          toast(`本專案共有 ${withPhotos.length} 張收據照片，打包可能需要較長時間…`);
+        }
+        for (let i = 0; i < withPhotos.length; i++) {
+          const r = withPhotos[i];
+          if (i % 3 === 0 || i === withPhotos.length - 1) {
+            toast(`正在備齊收據照片（${i + 1}/${withPhotos.length}）…`);
+          }
+          const url = await loadRowPhoto(p.id, r, { allowRemote: true });
+          if (url) photoMap.set(r.id, url);
+          else missed++;
+        }
+      }
+
+      toast('正在產生 Excel 檔案…');
       const t = await getTemplate();
-      const wb = t.source === 'builtin' ? buildDefaultWorkbook(S.cur) : await fillTemplate(t.buf, S.cur);
+      let wb;
+      if (t.source === 'builtin') {
+        wb = buildDefaultWorkbook(p);
+        const ws = wb.getWorksheet('旅費明細');
+        const headerRow = ws ? (ws.views?.[0]?.ySplit || 1) : 1;
+        if (ws) await attachReceiptPhotosSheet(wb, ws, rows, headerRow, 9, p, photoMap);
+      } else {
+        wb = await fillTemplate(t.buf, p, photoMap);
+      }
+
       const d = new Date();
-      await downloadWb(wb, `${safeName(S.cur.name)} ${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.xlsx`);
+      await downloadWb(wb, `${safeName(p.name)} ${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.xlsx`);
+      if (missed > 0) {
+        toast(`已匯出（含 ${photoMap.size} 張收據，另有 ${missed} 張無法取得）`);
+      } else if (photoMap.size > 0) {
+        toast(`✅ 已匯出 Excel（含 ${photoMap.size} 張清晰收據附件）`);
+      } else {
+        toast('✅ 已匯出 Excel');
+      }
     } catch (e) {
       alert('匯出失敗：' + e.message);
+    } finally {
+      S.exporting = false;
     }
   }
   async function downloadBlankTemplate() {
@@ -2779,12 +3457,25 @@
     toast(`已切換引擎：${e.target.value}`);
   });
 
+  async function openRowPhotoLightbox(rowId) {
+    if (!S.cur) return;
+    const row = S.cur.rows?.find(x => x.id === rowId);
+    if (!row || !hasRowPhoto(row, S.cur.id)) return;
+    // 先快速嘗試本機快取，若無則提示載入並從 Private Repo 下載
+    let url = await loadRowPhoto(S.cur.id, row, { allowRemote: false });
+    if (!url && isProjectPhotoPath(S.cur.id, row.photoPath)) {
+      toast('正在從私有雲端載入清晰收據…');
+      url = await loadRowPhoto(S.cur.id, row, { allowRemote: true });
+    }
+    if (url) openLightbox(url);
+    else toast('無法取得收據附件（請確認網路與 GitHub Token）');
+  }
+
   $('#app').addEventListener('click', e => {
     const viewRowImgEl = e.target.closest('[data-action="view-row-img"]');
     if (viewRowImgEl) {
       e.stopPropagation();
-      const row = S.cur?.rows?.find(x => x.id === viewRowImgEl.dataset.id);
-      if (row && row.thumb) openLightbox(row.thumb);
+      openRowPhotoLightbox(viewRowImgEl.dataset.id);
       return;
     }
     const paidEl = e.target.closest('[data-action="mark-paid"]');
@@ -2806,6 +3497,7 @@
       case 'open-tools-settings': openToolsSettings(); break;
       case 'open-project-settings': openProjectSettings(); break;
       case 'set-filter': setFilter(target.dataset.cat); break;
+      case 'set-sort': setSort(target.dataset.sort); break;
       case 'edit-row': editRow(target.dataset.id); break;
       case 'add-row': editRow(null); break;
       case 'export-xlsx': exportXlsx(); break;
@@ -2830,6 +3522,12 @@
     if (delCloudEl) {
       e.stopPropagation();
       openDeleteCloudConfirm(delCloudEl.dataset.id);
+      return;
+    }
+    const viewRowImgEl = e.target.closest('[data-action="view-row-img"]');
+    if (viewRowImgEl) {
+      e.stopPropagation();
+      openRowPhotoLightbox(viewRowImgEl.dataset.id);
       return;
     }
     const target = e.target.closest('[data-action]');

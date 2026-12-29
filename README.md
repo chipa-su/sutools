@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)、[doc/dev/plan_trip_expense_row_attachment_icon.md](doc/dev/plan_trip_expense_row_attachment_icon.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)、[doc/dev/plan_trip_expense_row_attachment_icon.md](doc/dev/plan_trip_expense_row_attachment_icon.md)、[doc/dev/plan_trip_expense_v2_private_photos_and_ux.md](doc/dev/plan_trip_expense_v2_private_photos_and_ux.md)
 
 ---
 
@@ -35,7 +35,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.6.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽（7 張工具卡）、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 三金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
 | **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.0` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
-| **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援日本多張收據拍照由集中式 Gemini AI（預設 `gemini-helium`、支援 `4-neon`／`4-carbon`）拆卡辨識、GitHub 獨立分支跨裝置同步、下載最新版 Excel 與結案清理雲端資料 |
+| **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援多張收據拍照由集中式 Gemini AI 拆卡辨識、個人私有倉儲 (`su-private-data`) 跨裝置同步帳務與 `1024px` 清晰收據原圖、單一去重行程清單、明細升降冪排序、匯出雙分頁含收據照片 Excel 與結案一併清理雲端資料及照片 |
 | **個人日常記帳** | [`/personal-ledger/`](personal-ledger/index.html) | `BYOK PWA` | **新分頁** | `savings` | 日常與執行業務記帳 PWA，支援合併式多區間導覽（1個月／2個月／半年／1年）、清爽 `內帳 / 外帳` 切換、10 類可編修分類獨立預設內外帳與專屬配色、本地 `jsQR` ＋ Gemini AI 批次「拍發票」拆卡、財政部對獎（本地智慧解析優先＋僅列中獎發票）、私有 Repo 同步（1280px/Q0.8 憑證與 500MB 容量提醒）與單檔雙分頁點擊放大原圖 Excel 匯出 |
 | **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `3 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含三張開啟新分頁之主題卡：<br/>• [日文歌詞對讀簿 (`../jpn-lyricbook/`)](jpn-lyricbook/index.html) — BYOK Gemini AI 歌詞分詞、假名、羅馬拼音、詞性、生字簿 N5 例句與 Private Repo 同步<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
 | **純淨網頁列印** | [`/web-print/`](web-print/index.html) | `v2.2` | **新分頁** | `print` | 多通道正文擷取、1:1 A4 分頁格線模擬與無干擾列印。工具頂部內建活文件導覽按鈕（保留於主目錄）：<br/>• [互動操作說明 (`guide.html`)](web-print/guide.html)<br/>• [版本演進日誌 (`history.html`)](web-print/history.html) |
@@ -134,7 +134,8 @@ tools/
 │       ├── plan_personal_ledger_v18_enhancements.md
 │       ├── plan_personal_ledger_v19_ui_polish.md
 │       ├── plan_gemini_models_unification.md
-│       └── plan_trip_expense_row_attachment_icon.md
+│       ├── plan_trip_expense_row_attachment_icon.md
+│       └── plan_trip_expense_v2_private_photos_and_ux.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -148,6 +149,13 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-29 (v1.11.0)**：
+  - **「旅費記帳 (`trip-expense`)」4 大實戰升級**（詳見 [`doc/dev/plan_trip_expense_v2_private_photos_and_ux.md`](doc/dev/plan_trip_expense_v2_private_photos_and_ux.md)）：
+    1. **私有倉儲清晰收據同步（`1024px / Q0.78`）**：將雲端同步遷移至個人私有倉儲 **`chipa-su/su-private-data`**（自動沿用 `github_sync_token`、上傳前強制驗證 `private === true`），收據附件以清晰可讀的 `1024px / Q0.78` 存於本機 IndexedDB 並獨立同步至私有倉儲，手機與電腦端點右下角迴紋針皆可檢視清晰原圖，刪單或結案刪除雲端時自動連同收據一併徹底清除。
+    2. **專案結案匯出連同收據照片一起匯出（單檔雙分頁雙向超連結）**：匯出 Excel 前自動從本機與私有雲端備齊所有收據附件，於明細表最右側加入原生 `HYPERLINK` 超連結欄（`📎 點此檢視收據`）並新增第 2 分頁《收據附件》嵌入等比例原圖與 `↩ 返回明細`，同時相容預設與自訂 `template.xlsx` 範本。
+    3. **明細支援排序**：新增 `時間`、`金額`（折合台幣）、`類型` 圓角排序列，支援升冪／降冪切換。
+    4. **單一去重行程清單**：將「本機專案」與「雲端行程」以 ID 去重合併為單一清單，標示 `☁️ 已同步`／`☁️ 雲端`／`僅本機`／`☁️ 雲端已移除`，消除重複顯示。
+    5. **跨模型（Flash）紅隊審計與全數修補**：補齊全表 Excel Formula Injection 與雙引號跳脫、跨專案 `photoPath` 歸屬把關、連點重入鎖、背景上傳與刪單競態保護、離線補刪遠端照片與自訂範本邊界相容。
 - **2026-12-29 (v1.10.1)**：
   - **「旅費記帳 (`trip-expense`)」明細卡片附件圖示調整**（詳見 [`doc/dev/plan_trip_expense_row_attachment_icon.md`](doc/dev/plan_trip_expense_row_attachment_icon.md)）：取消明細卡片最左端單據縮圖，改為於卡片右下角顯示迴紋針圖示 (`attach_file`) 表示有影像附件，並支援點擊直接開啟頁內 Lightbox 預覽原圖。
 - **2026-12-28 (v1.10.0)**：
