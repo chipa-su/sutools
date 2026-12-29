@@ -1,7 +1,7 @@
 # 📘 蘇的工具箱 (SU's TOOLBOX) — 系統規格書總目錄 (Spec Index)
 
-> **最後同步日期**：2026-12-28  
-> **目前專案階段**：`Phase 1.10 (v1.10.0) — 全站 Gemini 模型集中管理模組 (gemini-models.js) 與最新世代 (Helium / 4 Neon / 4 Carbon / 3.8 Flash / 3.5 Flash-Lite) 升級完工`
+> **最後同步日期**：2026-12-29  
+> **目前專案階段**：`Phase 1.10 (v1.10.1) — 旅費記帳明細卡片改採右下角迴紋針附件圖示（取消左側縮圖）`
 
 ---
 
@@ -30,7 +30,7 @@
 | **文件與治理架構** | 已建立 `doc/spec/`、`doc/dev/`、`DESIGN.md`（含 4.3 手機優先 PWA 儀表板設計原則）、`AGENTS.md` | 計畫先行、完工回寫 Spec、README 同步更新 | ✅ **已實作完成** | [plan_personal_ledger_ui_revamp.md](../dev/plan_personal_ledger_ui_revamp.md) |
 | **主入口首頁與共用核心** | 已建立 `index.html` (含 `?v=1.6.0` 防快取與三金鑰保險箱)、`data/tools.json` (7 張工具卡片)、`assets/css/dashboard.css`、`assets/js/portal.js`、`assets/js/vault.js`、`assets/js/gemini-models.js` | 深藍專業儀表板首頁 + 上白下滿版灰兩截式緊湊卡片 + 集中式 BYOK 金鑰保險箱 (`gemini_api_key`、`github_ledger_token`、`github_sync_token`) + 全站 Gemini 模型集中註冊表 (`SuGeminiModels`) | ✅ **已實作完成** | [plan_gemini_models_unification.md](../dev/plan_gemini_models_unification.md) |
 | **工具 1：行程規劃板** | 位於 `trip-planner/index.html` 與 `template-london-35-v4.xlsx`，舊版已歸檔於 `trip-planner/_archive/` | `trip-planner/` 標準化結構（首頁卡片點擊開啟新分頁），並已完成紅隊 XSS 跳脫加固 | ✅ **已實作完成** | [plan_portal_initial_setup.md](../dev/plan_portal_initial_setup.md) |
-| **工具 2：旅費記帳 (PWA)** | 位於 `trip-expense/index.html`、`manifest.webmanifest`、`exceljs.min.js`（按需載入）、`template.xlsx`、`README.md` | 深藍儀表板風＋Material Icons、串接 `vault.js` 與 `gemini-models.js`（預設 `gemini-helium`、思考模型濾除、GitHub 獨立分支 `trip-expense-data` 跨裝置智慧合併同步與結案刪除雲端檔案） | ✅ **已實作完成** | [plan_gemini_models_unification.md](../dev/plan_gemini_models_unification.md) |
+| **工具 2：旅費記帳 (PWA)** | 位於 `trip-expense/index.html`、`manifest.webmanifest`、`exceljs.min.js`（按需載入）、`template.xlsx`、`README.md` | 深藍儀表板風＋Material Icons、明細卡片有單據附件時於右下角顯示迴紋針圖示（取代左側縮圖）、串接 `vault.js` 與 `gemini-models.js`（預設 `gemini-helium`、思考模型濾除、GitHub 獨立分支 `trip-expense-data` 跨裝置智慧合併同步與結案刪除雲端檔案） | ✅ **已實作完成** | [plan_trip_expense_row_attachment_icon.md](../dev/plan_trip_expense_row_attachment_icon.md) |
 | **工具 3：個人日常記帳 (PWA)** | 位於 `personal-ledger/index.html`、`app.css`、`app.js`、`manifest.webmanifest`、`vendor/jsQR.min.js`、`github-action-template/fetch-invoice-lottery.yml`、PWA 圖示（防快取 `?v=1.10.0`） | 遵循 `DESIGN.md` 4.3 清爽單欄儀表板（720px）、合併式頂部導覽卡（月份＋1個月/2個月/半年/1年）、清爽 `內帳 / 外帳` 切換、10 類可編修分類獨立預設內外帳與專屬代表色、3 顆等寬功能鈕、底部懸浮「拍發票」FAB（5 張批次連拍→`jsQR`＋集中式 `gemini-models.js` 預設 `gemini-helium` 拆卡核對，生活用品優先歸類「禮品」與明確付款方式判讀）、Bottom Sheet 手動新增／跨月安全編輯／對獎（本地智慧解析優先＋僅顯示中獎發票）／分類編修／設定、私有 Repo 同步（1280px/Q0.8 憑證原圖＋500MB 提醒）及 ExcelJS 單檔雙分頁點擊放大原圖匯出 | ✅ **已實作完成** | [plan_gemini_models_unification.md](../dev/plan_gemini_models_unification.md) |
 | **工具 4：語言學習中心（含日文歌詞對讀簿）** | 位於 `learning-language/index.html` + `topics.json`（3 主題），連結 `../jpn-lyricbook/`、`japanese.html` 與 `english.html`；`jpn-lyricbook/` 為免編譯純前端（`index.html`、`app.css`、`byok-shim.js`、`app.js`、`vendor/`） | 主頁點擊原頁進入次主題頁；次主題卡點擊開新分頁；`jpn-lyricbook` 採嚴格 CSP (`script-src 'self'`)、串接 `vault.js` 與 `gemini-models.js`（歌詞翻譯解析預設 `gemini-4-neon`、查單字造句預設 `gemini-helium`）及 GitHub Private Repo (`lyrics-data`) 跨裝置同步 | ✅ **已實作完成** | [plan_gemini_models_unification.md](../dev/plan_gemini_models_unification.md) |
 | **工具 5：純淨網頁列印** | 位於 `web-print/index.html`，活文件 `guide.html` 與 `history.html` 均保留在 `web-print/` 主目錄 | `web-print/` 標準化結構（首頁卡片點擊開啟新分頁）、活文件保留於第一層目錄且工具內建頂部導覽 | ✅ **已實作完成** | [plan_portal_initial_setup.md](../dev/plan_portal_initial_setup.md) |

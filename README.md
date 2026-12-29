@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)、[doc/dev/plan_trip_expense_row_attachment_icon.md](doc/dev/plan_trip_expense_row_attachment_icon.md)
 
 ---
 
@@ -133,7 +133,8 @@ tools/
 │       ├── plan_personal_ledger_ui_revamp.md
 │       ├── plan_personal_ledger_v18_enhancements.md
 │       ├── plan_personal_ledger_v19_ui_polish.md
-│       └── plan_gemini_models_unification.md
+│       ├── plan_gemini_models_unification.md
+│       └── plan_trip_expense_row_attachment_icon.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -147,6 +148,8 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-29 (v1.10.1)**：
+  - **「旅費記帳 (`trip-expense`)」明細卡片附件圖示調整**（詳見 [`doc/dev/plan_trip_expense_row_attachment_icon.md`](doc/dev/plan_trip_expense_row_attachment_icon.md)）：取消明細卡片最左端單據縮圖，改為於卡片右下角顯示迴紋針圖示 (`attach_file`) 表示有影像附件，並支援點擊直接開啟頁內 Lightbox 預覽原圖。
 - **2026-12-28 (v1.10.0)**：
   - **全站 Gemini 模型集中管理與最新世代全面升級**（詳見 [`doc/dev/plan_gemini_models_unification.md`](doc/dev/plan_gemini_models_unification.md)）：
     1. **建立全站單一真相來源 [`assets/js/gemini-models.js`](assets/js/gemini-models.js)**（`window.SuGeminiModels`）：日後 Google 發布或迭代 Gemini 模型，全站僅需修改此 1 檔即可同步更新 5 支 BYOK AI 工具。
