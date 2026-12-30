@@ -645,7 +645,7 @@
   <input type="file" id="tplInput" accept=".xlsx" hidden />
 
   <!-- 共用 BYOK 金鑰保險箱與全站 Gemini 模型集中管理模組 -->
-  <script src="../assets/js/vault.js?v=1.10.0"></script>
+  <script src="../assets/js/vault.js?v=1.7.0"></script>
   <script src="../assets/js/gemini-models.js?v=1.10.0"></script>
   <script>
   'use strict';
@@ -872,11 +872,22 @@
     if (sel) sel.value = Prefs.get().model;
   }
 
+  let lastKnownGhToken = getGitHubToken() || '';
   window.addEventListener('storage', e => {
     refreshVaultBadge();
     if (!e.key || e.key.startsWith('su_toolbox_vault_')) {
       S.privateRepoVerified = false;
       S.cloudListLoaded = false;
+      const curTok = getGitHubToken() || '';
+      if (curTok && curTok !== lastKnownGhToken) {
+        refreshCloudList({ silent: true, autoMergeCurrent: true }).catch(() => {});
+      }
+      lastKnownGhToken = curTok;
+      if ($('#sheet') && S.activeSheetTag === 'tools-settings') {
+        openToolsSettings();
+      } else if ($('#sheet') && S.activeSheetTag === 'delete-cloud' && S.activeSheetTargetId) {
+        openDeleteCloudConfirm(S.activeSheetTargetId);
+      }
     }
     if (!e.key || e.key === 'te-settings') syncModelSelectFromPrefs();
     render();
@@ -1750,6 +1761,8 @@
     const target = S.projects.find(p => p.id === projectId) || S.cloudList.find(x => x.id === projectId) || S.cur;
     if (!target) return;
     const hasToken = !!getGitHubToken();
+    S.activeSheetTag = 'delete-cloud';
+    S.activeSheetTargetId = target.id;
     sheet('刪除雲端行程資料（結案清理）', `
       <div class="notice-box warn">
         <strong>📥 結案前提醒：</strong>刪除雲端檔案後，其他裝置將無法再從雲端拉取「<strong>${esc(target.name)}</strong>」。<br />
@@ -1758,7 +1771,7 @@
       ${!hasToken ? `<div class="notice-box danger">⚠️ 您尚未在工具箱首頁設定 <code>github_sync_token</code>，無法執行雲端刪除。請先前往首頁金鑰保險箱設定。</div>` : ''}
       <div class="btns" style="margin-bottom:14px;">
         ${S.cur && S.cur.id === target.id ? `<button type="button" class="btn small pri" data-action="export-xlsx"><span class="material-symbols-outlined">download</span><span>先下載最新版 Excel</span></button>` : ''}
-        ${!hasToken ? `<a href="../" class="btn small"><span class="material-symbols-outlined">key</span><span>前往首頁設定 Token</span></a>` : ''}
+        ${!hasToken ? `<a href="../" class="btn small" data-vault-trigger data-vault-default-key="github_sync_token"><span class="material-symbols-outlined">key</span><span>開啟金鑰保險箱設定 Token</span></a>` : ''}
       </div>
       <div class="muted">請選擇刪除範圍（將從私有倉儲 <code>${esc(CLOUD_OWNER)}/${esc(CLOUD_REPO)}</code> 一併移除此行程與所有雲端收據照片）：</div>
     `, hasToken ? [
@@ -2209,6 +2222,8 @@
     if (s) s.remove();
     activeSheetActions = [];
     activeSheetOpts = {};
+    S.activeSheetTag = '';
+    S.activeSheetTargetId = '';
     document.body.style.overflow = '';
   }
 
@@ -2315,6 +2330,8 @@
     const hasGemini = !!getGeminiKey();
     const hasGitHub = !!getGitHubToken();
     const curModel = $('#model-select').value;
+    S.activeSheetTag = 'tools-settings';
+    S.activeSheetTargetId = '';
     sheet('雲端同步、連線與範本設定', `
       <div class="notice-box ${hasGemini ? '' : 'warn'}">
         ${hasGemini
@@ -2329,7 +2346,7 @@
       <div class="btns" style="margin-bottom:16px;">
         <button type="button" class="btn small" data-action="test-api"><span class="material-symbols-outlined">wifi_tethering</span><span>測試 Gemini 連線</span></button>
         <button type="button" class="btn small" data-action="refresh-cloud-list"><span class="material-symbols-outlined">cloud_sync</span><span>重新整理雲端清單</span></button>
-        <a href="../" class="btn small"><span class="material-symbols-outlined">key</span><span>前往首頁金鑰保險箱</span></a>
+        <a href="../" class="btn small" data-vault-trigger data-vault-default-key="github_sync_token"><span class="material-symbols-outlined">key</span><span>開啟金鑰保險箱 (BYOK)</span></a>
       </div>
       <div class="card" style="margin-bottom:0;">
         <h3><span class="material-symbols-outlined">table_view</span><span>Excel 匯出範本</span></h3>

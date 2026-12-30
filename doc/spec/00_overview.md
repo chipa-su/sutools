@@ -1,7 +1,7 @@
 # 📘 蘇的工具箱 (SU's TOOLBOX) — 系統規格書總目錄 (Spec Index)
 
 > **最後同步日期**：2026-12-30  
-> **目前專案階段**：`Phase 1.13 (v1.13.0) — 全站 v2.2 Material Design 3 分層向量卡片 Icon 與全套 11 款滿版 iOS 主畫面 Logo／Favicon／PWA 圖示升級`
+> **目前專案階段**：`Phase 1.13 (v1.13.1) — 全站 v2.2 Material Design 3 卡片 Icon／iOS 主畫面 Logo 升級＋共用 vault.js v1.3 原地金鑰保險箱彈窗與主畫面獨立模式同視窗導覽`
 
 ---
 

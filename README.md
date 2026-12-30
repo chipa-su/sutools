@@ -154,6 +154,11 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-30 (v1.13.1)**：
+  - **iOS 主畫面獨立 App（Standalone）金鑰保險箱原地設定與同視窗導覽升級**：
+    1. **共用 `vault.js` v1.3 內建原生 `<dialog>` 原地彈窗**：解決 iOS 系統隔離 Chrome／Safari 與主畫面獨立 App 儲存空間的限制，於任何子工具（日常記帳、旅費記帳、行程規劃、日文歌詞、發票報帳、影印計數）點擊金鑰按鈕即可原地設定並即時廣播更新狀態（Standalone 模式自動預設「Local 本機記憶」），不跳離 App；全程純 DOM API（零 `innerHTML`），100% 相容 `jpn-lyricbook` 嚴格 CSP。
+    2. **主畫面工具箱同視窗切換**：於 `portal.js` 偵測 Standalone 獨立模式時，站內工具卡片自動改採同視窗導覽（外部連結維持新分頁＋`noopener noreferrer`），只釘選一顆「蘇的工具箱」也能全站共用同一份金鑰。
+    3. **跨模型（Flash）紅隊審查修補**：補齊 `trip-expense` 原地存完 Token 後自動拉取雲端與重繪已開啟彈窗、`vault.js` 按 `Esc` 關閉即時清空輸入框、`jpn-lyricbook` 連線視窗即時刷新與 `personal-ledger` 更換新 Token 自動同步。
 - **2026-12-30 (v1.13.0)**：
   - **全站 v2.2 Material Design 3 圖示與 iOS 主畫面 Logo 系統全面升級**：
     1. **統一收納全套 11 款視覺資產 (`assets/icons/`)**：匯入 11 支 48×48 卡片純向量 SVG（`card-svg/`）、11 支 180×180 原始向量檔（`ios-svg/`）與 22 張滿版無透明角 `180×180`／`512×512` PNG。

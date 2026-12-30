@@ -592,14 +592,14 @@
         <b>1. 首頁金鑰保險箱連動狀態</b>
         <div class="conn-status-row">
           <span>Gemini API Key (<code>gemini_api_key</code>)</span>
-          <span class="${gKey ? 'conn-badge-ok' : 'conn-badge-warn'}">${gKey ? '✓ 已連動（' + esc(tail(gKey)) + '）' : '⚠ 尚未設定'}</span>
+          <span id="bk-gkey-status" class="${gKey ? 'conn-badge-ok' : 'conn-badge-warn'}">${gKey ? '✓ 已連動（' + esc(tail(gKey)) + '）' : '⚠ 尚未設定'}</span>
         </div>
         <div class="conn-status-row">
           <span>GitHub Sync Token (<code>github_sync_token</code>)</span>
-          <span class="${ghTok ? 'conn-badge-ok' : 'conn-badge-warn'}">${ghTok ? '✓ 已連動（' + esc(tail(ghTok)) + '）' : '－ 未設定（僅存於此瀏覽器）'}</span>
+          <span id="bk-ghtok-status" class="${ghTok ? 'conn-badge-ok' : 'conn-badge-warn'}">${ghTok ? '✓ 已連動（' + esc(tail(ghTok)) + '）' : '－ 未設定（僅存於此瀏覽器）'}</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;">
-          <a href="../" class="btn small primary">前往工具箱首頁管理金鑰</a>
+          <a href="../" class="btn small primary" data-vault-trigger>開啟金鑰保險箱管理</a>
           <span class="note">在首頁設定後，本分頁會自動感應更新。</span>
         </div>
       </div>
@@ -832,8 +832,20 @@
 
     // 跨分頁即時監聽首頁 SuVault 金鑰變化與同工具引擎設定更新
     window.addEventListener('storage', e => {
-      if (e.key && (e.key.startsWith('su_toolbox_vault_') || e.key === 'gemini_api_key')) {
+      if (!e.key || e.key.startsWith('su_toolbox_vault_') || e.key === 'gemini_api_key') {
         refreshHeaderBadges();
+        const gEl = document.getElementById('bk-gkey-status');
+        if (gEl) {
+          const gk = getGeminiKey();
+          gEl.className = gk ? 'conn-badge-ok' : 'conn-badge-warn';
+          gEl.textContent = gk ? ('✓ 已連動（' + tail(gk) + '）') : '⚠ 尚未設定';
+        }
+        const ghEl = document.getElementById('bk-ghtok-status');
+        if (ghEl) {
+          const gt = getGhToken();
+          ghEl.className = gt ? 'conn-badge-ok' : 'conn-badge-warn';
+          ghEl.textContent = gt ? ('✓ 已連動（' + tail(gt) + '）') : '－ 未設定（僅存於此瀏覽器）';
+        }
         window.dispatchEvent(new CustomEvent('lb-vault-changed'));
       }
       if (e.key === P + 'cfg') {

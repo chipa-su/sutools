@@ -11,6 +11,17 @@
 (function () {
   'use strict';
 
+  function isStandaloneMode() {
+    try {
+      return Boolean(
+        window.navigator && window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   function isSafeUrl(url) {
     if (typeof url !== 'string') return false;
     const trimmed = url.trim();
@@ -66,7 +77,9 @@
     mainLink.className = 'card-main-link';
     mainLink.href = isSafeUrl(item.url) ? item.url : '#';
 
-    const shouldOpenNewTab = Boolean(item.openInNewTab || item.isExternal);
+    // 在 iOS / PWA 主畫面獨立模式下，站內工具改採同視窗切換，確保所有工具共用同一份主畫面金鑰沙盒
+    const isInternalRelative = typeof item.url === 'string' && /^(\.\/|\.\.\/)/.test(item.url.trim());
+    const shouldOpenNewTab = Boolean(item.isExternal) || (Boolean(item.openInNewTab) && !(isStandaloneMode() && isInternalRelative));
     if (shouldOpenNewTab) {
       mainLink.target = '_blank';
       mainLink.rel = 'noopener noreferrer';
@@ -320,6 +333,9 @@
     }
 
     openBtn.addEventListener('click', () => {
+      if (scopeSelect && isStandaloneMode()) {
+        scopeSelect.value = 'local';
+      }
       refreshVaultStatus();
       backdrop.classList.add('open');
     });

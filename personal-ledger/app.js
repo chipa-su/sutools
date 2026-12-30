@@ -3662,7 +3662,7 @@
       <div>• GitHub 同步 Token：${tokenHtml}</div>
       <div>• <code>gemini_api_key</code>：${hasGemini ? '<span style="color:var(--color-income);font-weight:700;">✅ 已設定</span>' : '<span style="color:var(--color-warn);font-weight:700;">⚠️ 尚未設定（仍可手動與 QR 掃描）</span>'}</div>
       <div style="margin-top:8px;">
-        <a href="../" class="btn small">前往首頁金鑰保險箱管理 ↗</a>
+        <a href="../" class="btn small" data-vault-trigger>開啟金鑰保險箱 (BYOK)</a>
       </div>`;
   }
 
@@ -4261,7 +4261,7 @@
       refreshVaultBadge();
       const currentToken = getLedgerToken() || '';
       if (state.activeSheetName === 'settings') refreshSettingsSheetDynamicParts();
-      if (currentToken && !lastKnownToken && hasValidRepoConfig()) {
+      if (currentToken && currentToken !== lastKnownToken && hasValidRepoConfig()) {
         syncAllNow({ quiet: true });
       } else if (!currentToken && lastKnownToken) {
         setSyncStatus('idle', '本機模式（尚未設定 Token）');

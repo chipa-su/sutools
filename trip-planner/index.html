@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="行程規劃">
 <meta name="theme-color" content="#EA580C">
-<script src="../assets/js/vault.js?v=1.6.1"></script>
+<script src="../assets/js/vault.js?v=1.7.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -910,7 +910,7 @@ dialog.sync-dlg{max-width:540px}
     <div id="syncList" class="sync-list"></div>
   </div>
   <div class="dlg-foot">
-    <a class="btn" href="../index.html" target="_blank" rel="noopener noreferrer" style="margin-right:auto;text-decoration:none">金鑰保險箱 ↗</a>
+    <button type="button" class="btn" data-vault-trigger data-vault-default-key="github_sync_token" style="margin-right:auto">金鑰保險箱</button>
     <button class="btn primary" id="syncNowBtn">立即雙向同步</button>
     <button class="btn" id="syncCloseBtn">關閉</button>
   </div>
