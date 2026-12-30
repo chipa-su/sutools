@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <!-- 4 Clean Viewfinder Corners -->
+  <path d="M7 14V10C7 8.34 8.34 7 10 7H14" stroke="#06B6D4" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M41 14V10C41 8.34 39.66 7 38 7H34" stroke="#06B6D4" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M7 34V38C7 39.66 8.34 41 10 41H14" stroke="#06B6D4" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M41 34V38C41 39.66 39.66 41 38 41H34" stroke="#06B6D4" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Mirror-Symmetrical Serrated Receipt Paper -->
+  <path d="M14 11C14 9.9 14.9 9 16 9H32C33.1 9 34 9.9 34 11V38L31.5 35.8L29 38L26.5 35.8L24 38L21.5 35.8L19 38L16.5 35.8L14 38V11Z" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Header & Amount Rows -->
+  <rect x="17.5" y="13.5" width="13" height="2.4" rx="1.2" fill="#2563EB"/>
+  <rect x="17.5" y="18" width="8.5" height="2" rx="1" fill="#60A5FA"/>
+  <rect x="17.5" y="27.5" width="6.5" height="2.2" rx="1.1" fill="#93C5FD"/>
+  <rect x="26" y="27.5" width="4.5" height="2.2" rx="1.1" fill="#2563EB"/>
+  <rect x="17.5" y="31.5" width="13" height="2" rx="1" fill="#BFDBFE"/>
+  <!-- Glowing Cyan Horizontal Scan Line -->
+  <rect x="9" y="22.5" width="30" height="2.4" rx="1.2" fill="#06B6D4"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-trv-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <linearGradient id="i-trv-sh" x1="45" y1="50" x2="170" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#78350F" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#78350F" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="i-trv-coin" x1="104" y1="102" x2="152" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-trv-bg)"/>
+  <polygon points="46,144 128,48 180,100 180,180 82,180" fill="url(#i-trv-sh)"/>
+  <!-- Handle -->
+  <path d="M68 54V36C68 32.69 70.69 30 74 30H98C101.31 30 104 32.69 104 36V54" fill="none" stroke="#FEF3C7" stroke-width="8" stroke-linecap="round"/>
+  <!-- Suitcase -->
+  <rect x="42" y="52" width="88" height="94" rx="18" fill="#FFFFFF"/>
+  <!-- Leather Strap -->
+  <rect x="42" y="76" width="88" height="11" fill="#78350F"/>
+  <rect x="76" y="74" width="20" height="15" rx="3.5" fill="#FDE68A"/>
+  <!-- Vertical Ribs -->
+  <rect x="58" y="96" width="8" height="36" rx="4" fill="#FCD34D"/>
+  <rect x="82" y="96" width="8" height="36" rx="4" fill="#FCD34D"/>
+  <rect x="106" y="96" width="8" height="36" rx="4" fill="#FCD34D"/>
+  <!-- Wheels -->
+  <rect x="54" y="144" width="12" height="10" rx="4" fill="#78350F"/>
+  <rect x="106" y="144" width="12" height="10" rx="4" fill="#78350F"/>
+  <!-- Unified Corner Currency Badge (¥) -->
+  <circle cx="128" cy="126" r="27" fill="#FFFFFF"/>
+  <circle cx="128" cy="126" r="23" fill="url(#i-trv-coin)"/>
+  <circle cx="128" cy="126" r="18" fill="none" stroke="#FEF9C3" stroke-width="2" stroke-opacity="0.7"/>
+  <text x="128" y="127" fill="#FFFFFF" font-size="29" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">¥</text>
+</svg>

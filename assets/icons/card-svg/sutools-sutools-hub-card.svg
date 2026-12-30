@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="c-hub-body" x1="6" y1="14" x2="42" y2="41" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+  </defs>
+  <!-- Sturdy Top Handle -->
+  <path d="M16.5 14.5V10.5C16.5 8.57 18.07 7 20 7H28C29.93 7 31.5 8.57 31.5 10.5V14.5" stroke="#38BDF8" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Toolbox Body -->
+  <rect x="6" y="14.5" width="36" height="26.5" rx="6" fill="url(#c-hub-body)"/>
+  <!-- Lid Layer & Seam -->
+  <path d="M6 20.5C6 17.19 8.69 14.5 12 14.5H36C39.31 14.5 42 17.19 42 20.5V25H6V20.5Z" fill="#475569"/>
+  <rect x="6" y="24" width="36" height="2" fill="#0F172A" fill-opacity="0.5"/>
+  <!-- Metallic Clasp Lock -->
+  <rect x="19" y="21" width="10" height="7.5" rx="2.2" fill="#38BDF8"/>
+  <rect x="21.8" y="23.3" width="4.4" height="3" rx="1" fill="#0F172A"/>
+  <!-- Subtle Grid Accent -->
+  <rect x="12" y="32" width="5" height="5" rx="1.2" fill="#E2E8F0" fill-opacity="0.28"/>
+  <rect x="19" y="32" width="10" height="5" rx="1.2" fill="#38BDF8" fill-opacity="0.4"/>
+  <rect x="31" y="32" width="5" height="5" rx="1.2" fill="#E2E8F0" fill-opacity="0.28"/>
+</svg>

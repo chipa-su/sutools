@@ -68,8 +68,12 @@ tools/
 ├── assets/                             # 全站共用靜態資源
 │   ├── css/
 │   │   └── dashboard.css               # 深藍專業儀表板共用樣式表
+│   ├── icons/                          # ★ 全套 11 款 v2.2 圖示與 iOS 主畫面 Logo 設計系統
+│   │   ├── card-svg/                   # 11 支 48×48 Material Design 3 分層純向量卡片 SVG
+│   │   ├── ios-svg/                    # 11 支 180×180 滿版向量原始檔
+│   │   └── sutools-*-{180,512}.png     # 22 張 180×180 iOS 主畫面滿版圖示與 512×512 Favicon/PWA 圖示
 │   └── js/
-│       ├── portal.js                   # 資料驅動卡片渲染、分類篩選與搜尋引擎 (Zero-innerHTML)
+│       ├── portal.js                   # 資料驅動卡片渲染、白名單 SVG 圖示、分類篩選與搜尋引擎 (Zero-innerHTML)
 │       ├── vault.js                    # 本地 API Key 保險箱模組 (BYOK 資安防護)
 │       └── gemini-models.js            # 全站共用 Gemini 模型集中管理註冊表（單一真相來源＋自動遷移＋思考濾除）
 ├── data/
@@ -150,6 +154,12 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-30 (v1.13.0)**：
+  - **全站 v2.2 Material Design 3 圖示與 iOS 主畫面 Logo 系統全面升級**：
+    1. **統一收納全套 11 款視覺資產 (`assets/icons/`)**：匯入 11 支 48×48 卡片純向量 SVG（`card-svg/`）、11 支 180×180 原始向量檔（`ios-svg/`）與 22 張滿版無透明角 `180×180`／`512×512` PNG。
+    2. **首頁與語言學習中心全面換裝**：更新 `index.html`、`learning-language/index.html` 頂欄品牌 Logo、`data/tools.json`、`learning-language/topics.json`（含協調卡片強調色）、`assets/js/portal.js`（新增嚴格白名單 `isSafeIconSvg()` 以 `<img>` 安全渲染，零 `innerHTML`）與 `assets/css/dashboard.css`。
+    3. **全站 13 頁 iOS 主畫面 Logo、Favicon 與 PWA Manifest 一次補齊**：為所有 11 個主入口／工具頁（及 `web-print` 2 支活文件）加上 `apple-touch-icon`（`180×180` `?v=2.2` 防快取）、`icon`（`512×512`）、`apple-mobile-web-app-title` 與 `theme-color`，並同步更新 `personal-ledger`、`trip-expense` 之 `manifest.webmanifest` 與相容舊圖檔（含 `192×192`）。
+    4. **全站 61/61 靜態資源實測與跨模型（Flash）紅隊審查**：0 Blocker / 0 Medium，22 支 SVG 零腳本與外部連線風險。
 - **2026-12-30 (v1.12.0)**：
   - **「行程規劃板 (`trip-planner` v6.1)」跨裝置私有雲雙向同步**（詳見 [`doc/dev/plan_trip_planner_cloud_sync.md`](doc/dev/plan_trip_planner_cloud_sync.md)）：
     1. **零重複設定**：引入 `assets/js/vault.js`，自動沿用首頁金鑰保險箱之 `github_sync_token`（並備援 `github_ledger_token`），子頁面零明文金鑰輸入框。

@@ -23,12 +23,32 @@
     }
   }
 
+  function isSafeIconSvg(src) {
+    if (typeof src !== 'string') return false;
+    return /^(\.\/|\.\.\/)assets\/icons\/card-svg\/[a-z0-9-]+\.svg(\?v=[0-9.]+)?$/i.test(src.trim());
+  }
+
   function createIcon(iconName, extraClass) {
     const span = document.createElement('span');
     span.className = 'material-symbols-outlined' + (extraClass ? ' ' + extraClass : '');
     span.setAttribute('aria-hidden', 'true');
     span.textContent = iconName || 'widgets';
     return span;
+  }
+
+  function createCardVisual(item) {
+    if (isSafeIconSvg(item.iconSvg)) {
+      const img = document.createElement('img');
+      img.className = 'card-icon-svg';
+      img.src = item.iconSvg.trim();
+      img.alt = '';
+      img.width = 42;
+      img.height = 42;
+      img.decoding = 'async';
+      img.setAttribute('aria-hidden', 'true');
+      return { node: img, isSvg: true };
+    }
+    return { node: createIcon(item.icon || 'construction'), isSvg: false };
   }
 
   function buildCardElement(item) {
@@ -60,8 +80,9 @@
     topRow.className = 'card-top';
 
     const iconWrap = document.createElement('div');
-    iconWrap.className = 'card-icon-wrap';
-    iconWrap.appendChild(createIcon(item.icon || 'construction'));
+    const visual = createCardVisual(item);
+    iconWrap.className = visual.isSvg ? 'card-icon-wrap has-svg' : 'card-icon-wrap';
+    iconWrap.appendChild(visual.node);
 
     const badgesWrap = document.createElement('div');
     badgesWrap.className = 'card-badges';

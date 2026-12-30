@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="c-lyr-note" x1="30" y1="6" x2="43" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <linearGradient id="c-lyr-jp" x1="5" y1="29" x2="18" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </linearGradient>
+  </defs>
+  <!-- Centered Reading Notebook Card -->
+  <rect x="8.5" y="8.5" width="31" height="31" rx="5.5" fill="#881337"/>
+  <rect x="10.8" y="10.8" width="26.4" height="26.4" rx="3.5" fill="#FFFFFF"/>
+  <!-- Staggered Furigana & Lyric Rows (Clear of Both Diagonal Badges) -->
+  <rect x="13.5" y="14.2" width="8.5" height="1.6" rx="0.8" fill="#FDA4AF"/>
+  <rect x="13.5" y="17" width="13.5" height="2.4" rx="1.2" fill="#E11D48"/>
+  <rect x="13.5" y="21.6" width="12" height="1.6" rx="0.8" fill="#FDA4AF"/>
+  <rect x="13.5" y="24.4" width="20.5" height="2.4" rx="1.2" fill="#FB7185"/>
+  <rect x="21" y="29.2" width="9" height="1.6" rx="0.8" fill="#FDA4AF"/>
+  <rect x="21" y="32" width="13" height="2.4" rx="1.2" fill="#E11D48"/>
+  <!-- Top-Right Beamed Eighth-Note Badge -->
+  <circle cx="36.5" cy="12.5" r="8.2" fill="#FFFFFF"/>
+  <circle cx="36.5" cy="12.5" r="6.8" fill="url(#c-lyr-note)"/>
+  <circle cx="34.2" cy="15.1" r="1.65" fill="#FFFFFF"/>
+  <circle cx="38.5" cy="14" r="1.65" fill="#FFFFFF"/>
+  <path d="M35.5 15.1V9.4L39.9 8.3V14H38.6V9.9L36.8 10.4V15.1H35.5Z" fill="#FFFFFF"/>
+  <!-- Bottom-Left Symmetrical Japanese ("あ") Badge -->
+  <circle cx="11.5" cy="35.5" r="8.2" fill="#FFFFFF"/>
+  <circle cx="11.5" cy="35.5" r="6.8" fill="url(#c-lyr-jp)"/>
+  <text x="11.5" y="35.8" fill="#FFFFFF" font-size="8.6" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">あ</text>
+</svg>

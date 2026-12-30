@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-prt-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0E7490"/>
+    </linearGradient>
+    <linearGradient id="i-prt-sh" x1="36" y1="54" x2="170" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#164E63" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#164E63" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-prt-bg)"/>
+  <polygon points="34,104 146,52 180,86 180,180 82,180" fill="url(#i-prt-sh)"/>
+  <!-- Input Paper -->
+  <path d="M56 48V34C56 30.69 58.69 28 62 28H118C121.31 28 124 30.69 124 34V48H56Z" fill="#CFFAFE"/>
+  <!-- Deep Teal-Slate Printer Body -->
+  <rect x="30" y="46" width="120" height="54" rx="15" fill="#164E63"/>
+  <rect x="44" y="59" width="40" height="8" rx="4" fill="#22D3EE"/>
+  <circle cx="130" cy="63" r="6" fill="#67E8F9"/>
+  <rect x="46" y="82" width="88" height="10" rx="5" fill="#083344"/>
+  <!-- Spotless White A4 Paper Output -->
+  <path d="M52 86H128V144C128 148.42 124.42 152 120 152H60C55.58 152 52 148.42 52 144V86Z" fill="#FFFFFF"/>
+  <!-- Clean WYSIWYG Layout -->
+  <rect x="64" y="98" width="52" height="8" rx="4" fill="#0891B2"/>
+  <rect x="64" y="112" width="22" height="18" rx="4" fill="#A5F3FC"/>
+  <rect x="92" y="113" width="24" height="6" rx="3" fill="#155E75"/>
+  <rect x="92" y="123" width="18" height="6" rx="3" fill="#67E8F9"/>
+  <rect x="64" y="136" width="52" height="5.5" rx="2.75" fill="#CBD5E1"/>
+</svg>

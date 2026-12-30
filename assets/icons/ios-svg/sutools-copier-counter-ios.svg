@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-cop-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="i-cop-sh" x1="36" y1="58" x2="170" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-cop-bg)"/>
+  <polygon points="36,120 144,58 180,94 180,180 84,180" fill="url(#i-cop-sh)"/>
+  <path d="M54 58V38C54 34.69 56.69 32 60 32H120C123.31 32 126 34.69 126 38V58H54Z" fill="#E2E8F0"/>
+  <rect x="30" y="54" width="120" height="64" rx="16" fill="#FFFFFF"/>
+  <rect x="44" y="66" width="66" height="28" rx="7" fill="#0F172A"/>
+  <text x="77" y="81" fill="#34D399" font-size="22" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">128</text>
+  <circle cx="126" cy="76" r="6" fill="#10B981"/>
+  <circle cx="126" cy="91" r="4" fill="#CBD5E1"/>
+  <path d="M52 104H128V144C128 147.31 125.31 150 122 150H58C54.69 150 52 147.31 52 144V104Z" fill="#F8FAFC"/>
+  <rect x="52" y="104" width="76" height="6" fill="#CBD5E1"/>
+  <rect x="66" y="119" width="48" height="6.5" rx="3.25" fill="#475569"/>
+  <rect x="66" y="132" width="32" height="6.5" rx="3.25" fill="#94A3B8"/>
+</svg>

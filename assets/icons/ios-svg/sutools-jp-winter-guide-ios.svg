@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-wjp-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="i-wjp-sh" x1="42" y1="40" x2="170" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#082F49" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#082F49" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-wjp-bg)"/>
+  <polygon points="40,144 128,36 180,88 180,180 80,180" fill="url(#i-wjp-sh)"/>
+  <rect x="48" y="42" width="88" height="110" rx="16" fill="#7DD3FC" fill-opacity="0.45"/>
+  <rect x="36" y="32" width="90" height="112" rx="18" fill="#FFFFFF"/>
+  <rect x="44" y="40" width="74" height="84" rx="12" fill="#E0F2FE"/>
+  <path d="M44 124L74 74L92 100L102 86L118 124H44Z" fill="#0369A1"/>
+  <path d="M74 74L63 90L70 87L75 92L83 86L74 74Z" fill="#FFFFFF"/>
+  <g stroke="#0369A1" stroke-width="4" stroke-linecap="round">
+    <line x1="102" y1="52" x2="102" y2="70"/>
+    <line x1="94.2" y1="56.5" x2="109.8" y2="65.5"/>
+    <line x1="109.8" y1="56.5" x2="94.2" y2="65.5"/>
+  </g>
+  <!-- Unified Corner Crimson "あ" Badge -->
+  <circle cx="128" cy="126" r="27" fill="#FFFFFF"/>
+  <circle cx="128" cy="126" r="23" fill="#E11D48"/>
+  <text x="128" y="127" fill="#FFFFFF" font-size="27" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">あ</text>
+</svg>

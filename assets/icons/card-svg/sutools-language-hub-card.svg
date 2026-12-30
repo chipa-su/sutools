@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="c-lang-back" x1="6" y1="7.5" x2="29" y2="30.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <!-- Back-Left Soft Violet Flashcard ("あ") -->
+  <rect x="6" y="7.5" width="23" height="23" rx="6" fill="url(#c-lang-back)"/>
+  <text x="17.5" y="19.3" fill="#FFFFFF" font-size="13.5" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">あ</text>
+  <!-- Subtle Elevation Separation Halo -->
+  <rect x="17.5" y="16" width="25" height="25" rx="7" fill="#4C1D95" fill-opacity="0.14"/>
+  <!-- Front-Right Elevated White Flashcard ("A" + Gold Accent Bar) -->
+  <rect x="19" y="17.5" width="23" height="23" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+  <text x="30.5" y="27.5" fill="#5B21B6" font-size="13.5" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">A</text>
+  <rect x="25.5" y="34.8" width="10" height="2.4" rx="1.2" fill="#F59E0B"/>
+</svg>

@@ -31,7 +31,7 @@
    - 凡是工具附帶的「操作說明 (`guide.html`)」或「改版歷史紀錄 (`history.html`)」，屬於會跟隨改版持續維護與引用的活文件，**必須保留在該工具的主目錄下**，不得丟進 `_archive/`。
    - 只有被新版完全取代的歷史快照（如 `v4`、`v5` 舊檔）才放入 `_archive/`。
 3. **Skill 檔案專區**：所有 AI Skill 與提示詞範本（如 `gemini-code-1795498926267.md`）一律集中收納於根目錄的 **`_skills/`** 資料夾。
-4. **視覺與 Icon 一致性**：遵循 [DESIGN.md](DESIGN.md)，採用「深藍專業儀表板風」，所有卡片代表 Icon 統一從 **Google Material Symbols Outlined** 字型庫選用。
+4. **視覺與 Icon 一致性**：遵循 [DESIGN.md](DESIGN.md)，採用「深藍專業儀表板風」，全站工具卡片與 iOS 主畫面 Logo 統一採用 `assets/icons/` 之 Material Design 3 分層純向量 SVG 與滿版 PNG 系統（UI 功能小圖示與新工具備援使用 **Google Material Symbols Outlined**）。
 5. **BYOK AI 應用強制統一管理（金鑰＋模型雙集中）**：
    - 凡既有或未來新增之 **BYOK AI 應用**，**一律強制統一串接共用模組**，詳見 [04_workflow_and_database_policy.md](doc/spec/04_workflow_and_database_policy.md) 第 4.3 節：
      - **金鑰統一由 `assets/js/vault.js`（`SuVault`）集中管理**：子工具零明文金鑰輸入框、金鑰僅走 HTTP Header 傳遞並跨分頁即時同步。

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="c-prt-body" x1="6" y1="11" x2="42" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0E7490"/>
+    </linearGradient>
+  </defs>
+  <!-- Top Input Tray -->
+  <path d="M14 11V7.5C14 6.67 14.67 6 15.5 6H32.5C33.33 6 34 6.67 34 7.5V11H14Z" fill="#A5F3FC"/>
+  <!-- Sleek Print-Cyan Printer Body -->
+  <rect x="6" y="11" width="36" height="16" rx="4.5" fill="url(#c-prt-body)"/>
+  <!-- Minimal Accent Strip & Status LED -->
+  <rect x="10" y="14.5" width="12" height="2.4" rx="1.2" fill="#CFFAFE"/>
+  <circle cx="36" cy="15.7" r="1.8" fill="#FFFFFF"/>
+  <!-- Deep Output Slot -->
+  <rect x="11" y="21.5" width="26" height="3" rx="1.5" fill="#164E63"/>
+  <!-- Spotless White A4 Paper Sheet Outputting Downward -->
+  <path d="M13 23H35V40C35 41.1 34.1 42 33 42H15C13.9 42 13 41.1 13 40V23Z" fill="#FFFFFF" stroke="#0891B2" stroke-width="1.6"/>
+  <!-- Clean Editorial Title Bar -->
+  <rect x="16.5" y="26.5" width="15" height="2.6" rx="1.3" fill="#0891B2"/>
+  <!-- Small Neat Photo Frame Block + Tidy Paragraph Lines -->
+  <rect x="16.5" y="31" width="6.5" height="5.5" rx="1.2" fill="#A5F3FC"/>
+  <rect x="24.5" y="31.2" width="7" height="1.8" rx="0.9" fill="#155E75"/>
+  <rect x="24.5" y="34.5" width="5.5" height="1.8" rx="0.9" fill="#67E8F9"/>
+  <rect x="16.5" y="38.2" width="15" height="1.6" rx="0.8" fill="#CBD5E1"/>
+</svg>

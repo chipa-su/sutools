@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="c-use-bg" x1="8" y1="6" x2="36" y2="41" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+  <!-- Stacked Back Card -->
+  <rect x="12" y="9" width="27" height="33.5" rx="5" fill="#99F6E4"/>
+  <!-- Pocket Handbook Silhouette -->
+  <rect x="8" y="6" width="28" height="35" rx="5.5" fill="url(#c-use-bg)"/>
+  <!-- US East Coast Skyline Spires -->
+  <path d="M12 29.5V21.5H15V29.5M17 29.5V15.5L18.5 11.5L20 15.5V29.5M22 29.5V19H25.5V29.5M27.5 29.5V22.5H31V29.5" fill="#042F2E" fill-opacity="0.72"/>
+  <!-- Sleek White Highway Curve -->
+  <path d="M11 33.5C16.5 30.5 23.5 35.5 30 31.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <!-- Unified Corner Warm Gold "Aa" Badge -->
+  <circle cx="35.5" cy="35" r="8.8" fill="#FFFFFF"/>
+  <circle cx="35.5" cy="35" r="7.4" fill="#F59E0B"/>
+  <text x="35.5" y="35.3" fill="#FFFFFF" font-size="8.6" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">Aa</text>
+</svg>

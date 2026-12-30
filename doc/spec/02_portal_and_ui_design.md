@@ -1,6 +1,6 @@
 # 第 02 章：入口介面與視覺設計規格
 
-> **章節狀態**：✅ 已全數實作完成（v1.10.0 緊湊兩截式卡片、三金鑰保險箱、全站 BYOK 模型集中管理、手機優先 PWA 清爽儀表板設計原則、個人日常記帳合併導覽卡與彩色分類選取微調、3 主題語言學習中心與防快取版，詳見 [DESIGN.md](../../DESIGN.md)、[index.html](../../index.html)、[personal-ledger/index.html](../../personal-ledger/index.html)、[assets/css/dashboard.css](../../assets/css/dashboard.css)、[assets/js/portal.js](../../assets/js/portal.js) 與 [assets/js/gemini-models.js](../../assets/js/gemini-models.js)）。
+> **章節狀態**：✅ 已全數實作完成（v1.13.0 全站 v2.2 Material Design 3 分層純向量卡片 Icon 與 11 款滿版 iOS 主畫面 Logo／Favicon、緊湊兩截式卡片、三金鑰保險箱、全站 BYOK 模型集中管理、手機優先 PWA 清爽儀表板設計原則與防快取版，詳見 [DESIGN.md](../../DESIGN.md)、[index.html](../../index.html)、[assets/icons/](../../assets/icons/)、[assets/css/dashboard.css](../../assets/css/dashboard.css) 與 [assets/js/portal.js](../../assets/js/portal.js)）。
 
 ---
 
@@ -29,19 +29,20 @@
 
 ## 2.2 圖示與緊湊卡片版面規範 (Compact Card & Iconography)
 
-1. **Google Material Symbols (Outlined)**：
-   - 所有卡片代表 Icon 與導覽列小圖示，**強制統一採用 Google Fonts 官方提供的 Material Symbols Outlined**。
-   - 核心圖示對應：
-     - 行程規劃板 (`trip-planner`)：`map`
-     - 旅費記帳 (`trip-expense`)：`account_balance_wallet`
-     - 個人日常記帳 (`personal-ledger`)：`savings`
-     - 語言學習中心 (`learning-language`)：`translate`
-       - 日文歌詞對讀簿 (`jpn-lyricbook`)：`lyrics`
-       - 冬季旅遊日文手冊：`flight_takeoff`
-       - 美東旅遊英文手冊：`record_voice_over`
-     - 純淨網頁列印 (`web-print`)：`print`
-     - 智能發票報帳辨識 (`invoice-scanner`)：`receipt_long`
-     - 影印機計數清單擷取 (`copier-counter`)：`document_scanner`
+1. **v2.2 Material Design 3 分層純向量卡片 Icon ＋ 滿版 iOS 主畫面 Logo（＋ Material Symbols 功能小圖示）**：
+   - 全站 11 個主入口與工具頁面皆已升級為統一收納於 `assets/icons/` 之 v2.2 設計系統（`card-svg/*.svg` 48×48 分層卡片向量圖示、`ios-svg/*.svg` 180×180 原始向量檔、`sutools-*-180.png` 滿版 iOS 主畫面圖示、`sutools-*-512.png` 高清 Favicon／PWA 圖示），由 `portal.js` 透過 `isSafeIconSvg()` 白名單驗證並以 `<img>` 安全渲染；UI 功能按鈕與備援圖示續用 Google Material Symbols Outlined。
+   - 核心圖示對應（`iconSvg` / `iOS Logo` / 備援 Material Icon）：
+     - 蘇的工具箱主入口 (`index.html`)：`sutools-sutools-hub` (`#1E293B`)
+     - 行程規劃板 (`trip-planner`)：`sutools-trip-planner` (`#EA580C` · 備援 `map`)
+     - 旅費記帳 (`trip-expense`)：`sutools-travel-expense` (`#D97706` · 備援 `account_balance_wallet`)
+     - 個人日常記帳 (`personal-ledger`)：`sutools-daily-ledger` (`#059669` · 備援 `savings`)
+     - 語言學習中心 (`learning-language`)：`sutools-language-hub` (`#7C3AED` · 備援 `translate`)
+       - 日文歌詞對讀簿 (`jpn-lyricbook`)：`sutools-jp-lyrics` (`#E11D48` · 備援 `lyrics`)
+       - 冬季旅遊日文手冊 (`japanese.html`)：`sutools-jp-winter-guide` (`#0369A1` · 備援 `flight_takeoff`)
+       - 美東旅遊英文手冊 (`english.html`)：`sutools-us-east-guide` (`#0F766E` · 備援 `record_voice_over`)
+     - 純淨網頁列印 (`web-print`)：`sutools-clean-web-print` (`#0891B2` · 備援 `print`)
+     - 智能發票報帳辨識 (`invoice-scanner`)：`sutools-invoice-ocr` (`#2563EB` · 備援 `receipt_long`)
+     - 影印機計數清單擷取 (`copier-counter`)：`sutools-copier-counter` (`#475569` · 備援 `document_scanner`)
      - Header 右上角 S2 Design 官網按鈕：`captive_portal`
 2. **緊湊卡片結構（v1.1 規範）**：
    - **不放置重複的官方網站卡片**：因頂部 Header 右上角已有「S2 Design 官網」按鈕，卡片網格僅呈現實際工具卡片。
@@ -51,7 +52,7 @@
    - **主入口 (`data/tools.json`)**：除 **「語言學習中心 (`learning-language`)」** 設為 `"openInNewTab": false`（於原頁面進入第二層次主題頁）外，其餘所有工具卡片皆設為 `"openInNewTab": true`（點擊開啟新分頁並帶入 `target="_blank" rel="noopener noreferrer"`）。
    - **語言學習中心第二頁 (`learning-language/topics.json`)**：所有語言手冊小卡片版面格式與開啟方式完全比照辦理，皆設為 `"openInNewTab": true`（點擊開啟新分頁）。
 4. **靜態資源防快取機制 (Cache-Busting `?v=x.y.z`)**：
-   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板）瀏覽器快取舊版 CSS、JS 或 JSON，於 `index.html`、`learning-language/index.html`、`jpn-lyricbook/index.html`、`personal-ledger/index.html`、`trip-expense/index.html`、`invoice-scanner/index.html` 與 `copier-counter/index.html` 引入樣式、腳本及設定檔時統一附加版本查詢參數（首頁為 `?v=1.6.1`，全站 BYOK 工具與共用 `gemini-models.js` 目前為 `?v=1.10.0`）。
+   - 為防止 GitHub Pages CDN 與跨裝置（特別是手機/平板 Safari）瀏覽器快取舊版 CSS、JS、JSON 或主畫面圖示，全站入口頁與圖示連結統一附加版本參數（圖示與首頁入口目前為 `?v=2.2`，全站 BYOK 工具與共用 `gemini-models.js` 為 `?v=1.10.0`）。
 5. **BYOK 工具頂部導覽列統一元件規範**：
    - 所有 BYOK AI 應用之頂部深藍導覽列一律統一串接首頁金鑰保險箱 (`assets/js/vault.js`) 狀態膠囊與共用模型選擇器 (`assets/js/gemini-models.js` 動態建構 `<option>`，嚴禁個別工具硬寫模型清單)。
 

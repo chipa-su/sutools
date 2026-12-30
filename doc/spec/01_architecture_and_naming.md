@@ -33,7 +33,7 @@
 | 工具 / 資源名稱 | 目前實際標準路徑 (As-Is Reality) | 原始舊路徑 (Historical Origin) | 狀態與備註 |
 | :--- | :--- | :--- | :--- |
 | **主入口首頁與設定** | `index.html`, `data/tools.json` | *(全新建置)* | 深藍專業儀表板風 + Google Material Icons |
-| **共用樣式與核心引擎** | `assets/css/dashboard.css`, `assets/js/portal.js`, `assets/js/vault.js`, `assets/js/gemini-models.js` | *(全新建置)* | 含零 `innerHTML` 渲染引擎、BYOK 金鑰保險箱與全站 Gemini 模型集中註冊表 |
+| **共用樣式與核心引擎** | `assets/css/dashboard.css`, `assets/js/portal.js`, `assets/js/vault.js`, `assets/js/gemini-models.js`, `assets/icons/` (`card-svg/`, `ios-svg/`, `*-180.png`, `*-512.png`) | *(全新建置)* | 含零 `innerHTML` 渲染引擎、全套 11 款 v2.2 分層向量卡片 Icon 與滿版 iOS Logo、BYOK 金鑰保險箱與全站 Gemini 模型集中註冊表 |
 | **本地伺服器與腳本** | `server.js`, `start-server.ps1/.bat`, `stop-server.ps1/.bat` | *(全新建置)* | 本地 `http://127.0.0.1:8080` |
 | **行程規劃板 (主程式)** | `trip-planner/index.html` | `旅行計畫表/index.html` | v6.1 版，串接 `vault.js` 與個人私有倉儲 `su-private-data` (`trip-planner/trips/<id>.json`) 跨裝置雙向自動同步，並完成紅隊 XSS 與分享連結消毒加固 |
 | **行程規劃板 (匯入樣板)** | `trip-planner/template-london-35-v4.xlsx` | `旅行計畫表/行程事件匯入樣板_倫敦35點_v4.xlsx` | 倫敦 35 點行程匯入樣板 |

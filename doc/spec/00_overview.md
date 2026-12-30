@@ -1,7 +1,7 @@
 # 📘 蘇的工具箱 (SU's TOOLBOX) — 系統規格書總目錄 (Spec Index)
 
 > **最後同步日期**：2026-12-30  
-> **目前專案階段**：`Phase 1.12 (v1.12.0) — 行程規劃板 (trip-planner v6.1) 接入個人私有倉儲 su-private-data 跨裝置雙向同步與紅隊資安加固`
+> **目前專案階段**：`Phase 1.13 (v1.13.0) — 全站 v2.2 Material Design 3 分層向量卡片 Icon 與全套 11 款滿版 iOS 主畫面 Logo／Favicon／PWA 圖示升級`
 
 ---
 
@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **本地開發伺服器** | 已建立 `server.js` (v1.4 紅隊加固版：含 `realpath.native` 二次黑名單驗證、301 Redirect 路徑正規化、`.webmanifest`/`.yml`/`.webp` MIME 與 `jpn-lyricbook/data/` 阻擋)、`start-server.ps1/.bat`、`stop-server.ps1/.bat` | 本地 `127.0.0.1:8080` 預覽與健康檢查 `/__health` | ✅ **已實作完成** | [plan_personal_ledger_mvp.md](../dev/plan_personal_ledger_mvp.md) |
 | **文件與治理架構** | 已建立 `doc/spec/`、`doc/dev/`、`DESIGN.md`（含 4.3 手機優先 PWA 儀表板設計原則）、`AGENTS.md` | 計畫先行、完工回寫 Spec、README 同步更新 | ✅ **已實作完成** | [plan_personal_ledger_ui_revamp.md](../dev/plan_personal_ledger_ui_revamp.md) |
-| **主入口首頁與共用核心** | 已建立 `index.html` (含 `?v=1.6.2` 防快取與三金鑰保險箱)、`data/tools.json` (7 張工具卡片)、`assets/css/dashboard.css`、`assets/js/portal.js`、`assets/js/vault.js`、`assets/js/gemini-models.js` | 深藍專業儀表板首頁 + 上白下滿版灰兩截式緊湊卡片 + 集中式 BYOK 金鑰保險箱 (`gemini_api_key`、`github_ledger_token`、`github_sync_token`) + 全站 Gemini 模型集中註冊表 (`SuGeminiModels`) | ✅ **已實作完成** | [plan_trip_planner_cloud_sync.md](../dev/plan_trip_planner_cloud_sync.md) |
+| **主入口首頁與共用核心** | 已建立 `index.html` (含 `?v=2.2` 防快取與三金鑰保險箱)、`data/tools.json` (7 張工具卡片)、`assets/css/dashboard.css`、`assets/js/portal.js`、`assets/js/vault.js`、`assets/js/gemini-models.js`、`assets/icons/` (全套 11 款 v2.2 `card-svg`、`ios-svg` 與 `180/512px` PNG) | 深藍專業儀表板首頁 + 上白下滿版灰兩截式緊湊卡片 + Material Design 3 分層向量卡片 Icon 與全站 11 頁滿版 iOS 主畫面 Logo／Favicon + 集中式 BYOK 金鑰保險箱 (`gemini_api_key`、`github_ledger_token`、`github_sync_token`) + 全站 Gemini 模型集中註冊表 (`SuGeminiModels`) | ✅ **已實作完成** | [plan_trip_planner_cloud_sync.md](../dev/plan_trip_planner_cloud_sync.md) |
 | **工具 1：行程規劃板** | 位於 `trip-planner/index.html` (v6.1) 與 `template-london-35-v4.xlsx`，舊版已歸檔於 `trip-planner/_archive/` | `trip-planner/` 標準化結構（首頁卡片點擊開啟新分頁）；串接 `vault.js` 自動沿用 `github_sync_token` 與個人私有倉儲 `su-private-data` (`trip-planner/trips/<id>.json`) 雙向自動同步（2 秒防抖上雲、SHA 差異拉取、雙端衝突自動備份、可選同步刪雲端、一鍵備份既有本機行程、示範行程不主動上傳），並完成跨模型紅隊 DOM XSS 與分享連結消毒加固 | ✅ **已實作完成** | [plan_trip_planner_cloud_sync.md](../dev/plan_trip_planner_cloud_sync.md) |
 | **工具 2：旅費記帳 (PWA)** | 位於 `trip-expense/index.html`、`manifest.webmanifest`、`exceljs.min.js`（按需載入）、`template.xlsx`、`README.md` | 深藍儀表板風＋Material Icons、明細卡片右下角迴紋針附件圖示、單一去重旅行專案清單、明細升降冪排序（時間／金額／類型）、串接 `vault.js` 與 `gemini-models.js`（預設 `gemini-helium`）、改存個人私有倉儲 `su-private-data` 同步帳務與 `1024px/Q0.78` 清晰收據原圖（結案一併清雲端收據）及雙分頁含圖超連結 Excel 匯出 | ✅ **已實作完成** | [plan_trip_expense_v2_private_photos_and_ux.md](../dev/plan_trip_expense_v2_private_photos_and_ux.md) |
 | **工具 3：個人日常記帳 (PWA)** | 位於 `personal-ledger/index.html`、`app.css`、`app.js`、`manifest.webmanifest`、`vendor/jsQR.min.js`、`github-action-template/fetch-invoice-lottery.yml`、PWA 圖示（防快取 `?v=1.10.0`） | 遵循 `DESIGN.md` 4.3 清爽單欄儀表板（720px）、合併式頂部導覽卡（月份＋1個月/2個月/半年/1年）、清爽 `內帳 / 外帳` 切換、10 類可編修分類獨立預設內外帳與專屬代表色、3 顆等寬功能鈕、底部懸浮「拍發票」FAB（5 張批次連拍→`jsQR`＋集中式 `gemini-models.js` 預設 `gemini-helium` 拆卡核對，生活用品優先歸類「禮品」與明確付款方式判讀）、Bottom Sheet 手動新增／跨月安全編輯／對獎（本地智慧解析優先＋僅顯示中獎發票）／分類編修／設定、私有 Repo 同步（1280px/Q0.8 憑證原圖＋500MB 提醒）及 ExcelJS 單檔雙分頁點擊放大原圖匯出 | ✅ **已實作完成** | [plan_gemini_models_unification.md](../dev/plan_gemini_models_unification.md) |

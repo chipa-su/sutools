@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-hub-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="i-hub-sh" x1="40" y1="60" x2="168" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#020617" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-hub-bg)"/>
+  <polygon points="36,136 144,62 180,98 180,180 80,180" fill="url(#i-hub-sh)"/>
+  <path d="M66 60V47C66 41.48 70.48 37 76 37H104C109.52 37 114 41.48 114 47V60" fill="none" stroke="#38BDF8" stroke-width="10" stroke-linecap="round"/>
+  <rect x="32" y="58" width="116" height="84" rx="18" fill="#FFFFFF"/>
+  <path d="M32 76C32 66.06 40.06 58 50 58H130C139.94 58 148 66.06 148 76V92H32V76Z" fill="#E2E8F0"/>
+  <rect x="32" y="90" width="116" height="5" fill="#1E293B"/>
+  <rect x="74" y="80" width="32" height="24" rx="7" fill="#38BDF8"/>
+  <rect x="83" y="87" width="14" height="10" rx="3" fill="#0F172A"/>
+  <rect x="52" y="114" width="18" height="14" rx="4" fill="#CBD5E1"/>
+  <rect x="78" y="114" width="24" height="14" rx="4" fill="#BAE6FD"/>
+  <rect x="110" y="114" width="18" height="14" rx="4" fill="#CBD5E1"/>
+</svg>

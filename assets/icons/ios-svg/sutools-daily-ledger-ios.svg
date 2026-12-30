@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-led-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="i-led-sh" x1="45" y1="45" x2="170" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#022C22" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#022C22" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="i-led-coin" x1="104" y1="102" x2="152" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-led-bg)"/>
+  <polygon points="44,144 128,38 180,90 180,180 80,180" fill="url(#i-led-sh)"/>
+  <rect x="38" y="34" width="92" height="114" rx="16" fill="#FFFFFF"/>
+  <path d="M38 50C38 41.16 45.16 34 54 34H62V148H54C45.16 148 38 140.84 38 132V50Z" fill="#065F46"/>
+  <rect x="45" y="54" width="10" height="6" rx="3" fill="#6EE7B7"/>
+  <rect x="45" y="88" width="10" height="6" rx="3" fill="#6EE7B7"/>
+  <rect x="45" y="122" width="10" height="6" rx="3" fill="#6EE7B7"/>
+  <!-- Foreground Red Bookmark Ribbon -->
+  <path d="M96 29H116V60L106 53L96 60V29Z" fill="#EF4444"/>
+  <!-- 3 Entry Rows -->
+  <circle cx="76" cy="74" r="5" fill="#10B981"/>
+  <rect x="88" y="70" width="30" height="8" rx="4" fill="#6EE7B7"/>
+  <circle cx="76" cy="96" r="5" fill="#10B981"/>
+  <rect x="88" y="92" width="30" height="8" rx="4" fill="#A7F3D0"/>
+  <circle cx="76" cy="118" r="5" fill="#059669"/>
+  <rect x="88" y="114" width="20" height="8" rx="4" fill="#D1FAE5"/>
+  <!-- Unified Corner Coin Badge ($) -->
+  <circle cx="128" cy="126" r="27" fill="#FFFFFF"/>
+  <circle cx="128" cy="126" r="23" fill="url(#i-led-coin)"/>
+  <circle cx="128" cy="126" r="18" fill="none" stroke="#FEF9C3" stroke-width="2" stroke-opacity="0.75"/>
+  <text x="128" y="127" fill="#FFFFFF" font-size="30" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">$</text>
+</svg>

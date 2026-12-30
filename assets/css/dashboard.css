@@ -111,6 +111,20 @@ body {
   font-size: 26px;
 }
 
+.brand-logo.has-svg {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(255, 255, 255, 0.25);
+  padding: 3px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.brand-logo.has-svg img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
 .brand-titles {
   display: flex;
   flex-direction: column;
@@ -373,6 +387,21 @@ body {
 
 .card-icon-wrap .material-symbols-outlined {
   font-size: 24px;
+}
+
+.card-icon-wrap.has-svg {
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border-radius: 12px;
+  border-color: rgba(23, 35, 59, 0.08);
+}
+
+.card-icon-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
 }
 
 .card-badges {

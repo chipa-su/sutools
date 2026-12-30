@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="i-lyr-bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#9F1239"/>
+    </linearGradient>
+    <linearGradient id="i-lyr-sh" x1="36" y1="48" x2="170" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4C0519" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#4C0519" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#i-lyr-bg)"/>
+  <polygon points="36,142 142,46 180,84 180,180 78,180" fill="url(#i-lyr-sh)"/>
+  <!-- Centered Notebook Card -->
+  <rect x="36" y="36" width="108" height="108" rx="20" fill="#881337"/>
+  <rect x="44" y="44" width="92" height="92" rx="14" fill="#FFFFFF"/>
+  <!-- Staggered Furigana + Lyric Rows -->
+  <rect x="54" y="56" width="32" height="5.5" rx="2.75" fill="#FDA4AF"/>
+  <rect x="54" y="66" width="48" height="8" rx="4" fill="#E11D48"/>
+  <rect x="54" y="82" width="42" height="5.5" rx="2.75" fill="#FDA4AF"/>
+  <rect x="54" y="92" width="70" height="8" rx="4" fill="#FB7185"/>
+  <rect x="76" y="108" width="30" height="5.5" rx="2.75" fill="#FDA4AF"/>
+  <rect x="76" y="118" width="48" height="8" rx="4" fill="#E11D48"/>
+  <!-- Top-Right Beamed Eighth-Note Badge -->
+  <circle cx="134" cy="48" r="24" fill="#FFFFFF"/>
+  <circle cx="134" cy="48" r="20" fill="#E11D48"/>
+  <circle cx="127.5" cy="55.5" r="4.8" fill="#FFFFFF"/>
+  <circle cx="140" cy="52.2" r="4.8" fill="#FFFFFF"/>
+  <path d="M131.2 55.5V39L143.8 35.8V52.2H140V40.5L135 41.8V55.5H131.2Z" fill="#FFFFFF"/>
+  <!-- Bottom-Left Symmetrical Japanese ("あ") Badge -->
+  <circle cx="46" cy="132" r="24" fill="#FFFFFF"/>
+  <circle cx="46" cy="132" r="20" fill="#881337"/>
+  <text x="46" y="133" fill="#FFFFFF" font-size="24" font-weight="800" text-anchor="middle" dominant-baseline="central" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif">あ</text>
+</svg>

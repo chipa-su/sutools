@@ -48,13 +48,12 @@
 
 ## 3. 圖示系統規範 (Iconography Rule)
 
-- **唯一指定圖示庫**：全面統一使用 Google 官方提供的 **[Google Material Symbols Outlined](https://fonts.google.com/icons)** 字型圖示。
-- **禁止事項**：卡片主圖示不得混用系統 Emoji 或未經統一的外部 PNG，以確保在 Windows、macOS、iOS、Android 各平台呈現 100% 一致的專業視覺。
-- **使用方式**：
-  ```html
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
-  <span class="material-symbols-outlined" aria-hidden="true">map</span>
-  ```
+- **工具品牌／卡片主圖示與 iOS 主畫面 Logo（v2.2 設計系統）**：
+  - 全站主入口、次主題頁卡片與頂部品牌識別，全面採用客製化 **Material Design 3 分層純向量 SVG（`48×48`，統一收納於 `assets/icons/card-svg/`）**，並透過 `portal.js` 白名單校驗以 `<img>` 安全渲染。
+  - 全站 11 個主入口與工具頁面（含活文件頁）皆配置滿版無透明角之 **iOS 主畫面 Logo（`180×180`）與高清 Favicon / PWA Icon（`512×512`）**，統一收納於 `assets/icons/`（原向量原始檔留存於 `assets/icons/ios-svg/`），並附 `?v=2.2` 防 Safari 快取參數。
+- **系統功能小圖示（UI Controls）**：
+  - 導覽列按鈕、搜尋框、表單動作與尚未建立專屬向量圖示之新工具備援，統一採用 Google 官方 **[Google Material Symbols Outlined](https://fonts.googleapis.com/icons)** 字型圖示。
+- **禁止事項**：卡片主圖示不得混用系統 Emoji 或未經統一的外部 PNG，以確保跨平台呈現 100% 一致的專業視覺。
 
 ---
 
