@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>行程規劃板｜Trip Board</title>
+<script src="../assets/js/vault.js?v=1.6.1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -492,6 +493,69 @@ dialog.today[open]{display:flex;flex-direction:column}
   #tripTitle{width:100%}
 }
 @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+
+/* ── 雲端同步按鈕與對話框 ─────────────────────── */
+.btn.sync-btn{position:relative}
+.sync-dot{
+  position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;
+  background:#8FA3C4;border:1.5px solid var(--board);pointer-events:none;transition:background .2s;
+}
+.btn.sync-btn[data-state="synced"] .sync-dot{background:#37B24D}
+.btn.sync-btn[data-state="syncing"] .sync-dot{background:#22B8CF;animation:syncPulse 1s ease-in-out infinite}
+.btn.sync-btn[data-state="pending"] .sync-dot{background:#FAB005}
+.btn.sync-btn[data-state="error"] .sync-dot{background:#FA5252}
+.btn.sync-btn[data-state="offline"] .sync-dot{background:#8FA3C4}
+@keyframes syncPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.85)}}
+
+dialog.sync-dlg{max-width:540px}
+.sync-banner{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:11px 13px;border-radius:9px;background:#F4F7FC;border:1px solid var(--line);margin-bottom:12px;
+}
+.sync-banner.warn{background:#FFF8E6;border-color:#F5D28B}
+.sync-banner.err{background:#FFF0F0;border-color:#F3B4B4}
+.sync-banner .sb-main{min-width:0;flex:1;line-height:1.55}
+.sync-banner .sb-title{font-weight:700;font-size:13px;color:var(--ink);display:flex;align-items:center;gap:6px}
+.sync-banner .sb-sub{font-size:11.5px;color:var(--ink-soft);margin-top:2px;word-break:break-word}
+.sync-pill{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;
+  padding:2px 8px;border-radius:20px;white-space:nowrap;
+}
+.sync-pill.synced{background:#E6F7EA;color:#237A34}
+.sync-pill.pending{background:#FFF3D6;color:#9C6B00}
+.sync-pill.local{background:#EDF0F6;color:#5B6B85}
+.sync-pill.removed{background:#F3ECFA;color:#6E3EA8}
+.sync-pill.sample{background:#EDF0F6;color:#7C8CA6}
+.sync-list{
+  display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow-y:auto;padding-right:2px;
+}
+.sync-row{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;
+  border:1px solid var(--line);border-radius:9px;background:#fff;
+}
+.sync-row.cur{border-color:var(--accent);background:#F5FBFD}
+.sync-row .sr-info{flex:1;min-width:0}
+.sync-row .sr-name{
+  font-size:13px;font-weight:700;color:var(--ink);
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+}
+.sync-row .sr-cur{font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--accent);color:#fff}
+.sync-row .sr-meta{font-size:11px;color:var(--ink-soft);font-family:var(--mono);margin-top:2px}
+.sync-row .sr-act{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sync-row .sbtn{
+  font-family:var(--sans);font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:6px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;
+}
+.sync-row .sbtn:hover{background:#EEF3F9}
+.sync-row .sbtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.sync-row .sbtn.pri:hover{background:#0d8296}
+.sync-row .sbtn:disabled{opacity:.4;cursor:default}
+.sync-del-chk{
+  display:flex;align-items:center;gap:7px;margin-top:12px;padding:9px 11px;
+  border-radius:8px;background:#FFF4F4;border:1px solid #F3C2C2;
+  font-size:12.5px;color:#9B1C1C;cursor:pointer;user-select:none;
+}
+.sync-del-chk input{accent-color:#C92A2A;width:15px;height:15px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -524,6 +588,7 @@ dialog.today[open]{display:flex;flex-direction:column}
     <button class="btn icon" id="btnPrint" data-tip="列印行程（可選直印／橫印）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
   </div>
   <div class="btn-group">
+    <button class="btn icon sync-btn" id="btnSync" data-state="offline" data-tip="雲端同步（跨裝置）" aria-label="雲端同步"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span class="sync-dot" id="syncDot"></span></button>
     <button class="btn icon" id="btnToday" data-tip="今天模式（旅途中查看當天行程）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></button>
     <button class="btn icon" id="btnHelp" data-tip="操作手冊"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
   </div>
@@ -783,12 +848,13 @@ dialog.today[open]{display:flex;flex-direction:column}
       <li><b>篩選</b>：上方類型標籤可只看某一類筆記。</li>
     </ul>
 
-    <h3 id="m8">8. 存檔與分享</h3>
+    <h3 id="m8">8. 存檔、雲端同步與分享</h3>
     <ul>
-      <li><b>自動暫存</b>：所有編輯會自動存在這台電腦的瀏覽器裡，下次打開會接續。清除瀏覽器資料會消失，換電腦也看不到。</li>
-      <li><i data-ic="btnExport"></i> <b>匯出行程</b>：存成 Excel 檔（含標題、日期、筆記與排程），是正式備份與跨電腦的方式。</li>
+      <li><b>自動暫存</b>：所有編輯會自動存在目前裝置的瀏覽器裡，即使離線也能完整操作。</li>
+      <li><i data-ic="btnSync"></i> <b>跨裝置私有雲同步</b>：於工具箱首頁「金鑰保險箱」設定一次 <code>github_sync_token</code> 後，開啟頁面會自動與個人私有倉儲（<code>su-private-data</code>）雙向同步行程；編輯或勾選待辦後約 2 秒會背景自動上雲，未改過的預設示範行程不會主動上傳。刪除行程時可選擇是否一併移除雲端備份。</li>
+      <li><i data-ic="btnExport"></i> <b>匯出行程</b>：存成 Excel 檔（含標題、日期、筆記與排程），可做離線正式備份。</li>
       <li><i data-ic="btnImportTrip"></i> <b>匯入行程</b>：用匯出的檔案整份還原（會覆蓋目前行程，可復原）。</li>
-      <li><i data-ic="btnShare"></i> <b>分享連結</b>：產生一條包含整份行程的網址或 QR Code。對方打開時會<b>另存為一份新行程</b>，不會覆蓋他原有的行程；之後雙方各自編輯，互不同步。</li>
+      <li><i data-ic="btnShare"></i> <b>分享連結</b>：產生一條包含整份行程的網址或 QR Code。對方打開時會<b>另存為一份新行程</b>，不會覆蓋他原有的行程；適合分享給旅伴各自瀏覽與編輯。</li>
     </ul>
 
     <h3 id="m9">9. 匯出 Google My Maps</h3>
@@ -825,6 +891,23 @@ dialog.today[open]{display:flex;flex-direction:column}
     </ul>
   </div>
   <div class="dlg-foot"><button class="btn primary" id="helpClose">關閉</button></div>
+</dialog>
+
+<dialog id="syncDlg" class="sync-dlg">
+  <div class="dlg-head">☁️ 跨裝置私有雲同步</div>
+  <div class="dlg-body">
+    <div id="syncBanner" class="sync-banner"></div>
+    <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+      <span>行程同步清單（每趟獨立存放於私有倉儲）</span>
+      <span id="syncRepoTag" style="font-family:var(--mono);font-size:11px"></span>
+    </div>
+    <div id="syncList" class="sync-list"></div>
+  </div>
+  <div class="dlg-foot">
+    <a class="btn" href="../index.html" target="_blank" rel="noopener noreferrer" style="margin-right:auto;text-decoration:none">金鑰保險箱 ↗</a>
+    <button class="btn primary" id="syncNowBtn">立即雙向同步</button>
+    <button class="btn" id="syncCloseBtn">關閉</button>
+  </div>
 </dialog>
 
 <dialog id="confirmDlg">
@@ -1030,19 +1113,29 @@ function tripData(){
     seq, events:[...events], pool:state.pool, days:state.days, notes};
 }
 function genId(){ return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
-function persistStore(){ try{ localStorage.setItem(TRIPS_KEY, JSON.stringify(saveStore)); }catch(e){} }
+function persistStore(){
+  try{ localStorage.setItem(TRIPS_KEY, JSON.stringify(saveStore)); }
+  catch(e){ toast("本機儲存空間不足，請匯出備份或清理舊行程"); }
+}
 
 let saveT = null;
+let hasPendingLocalSave = false;
 function saveLocal(){
+  hasPendingLocalSave = true;
   clearTimeout(saveT);
-  saveT = setTimeout(flushSave, 300);
+  saveT = setTimeout(()=>flushSave(true), 300);
 }
-function flushSave(){
+function flushSave(force){
   clearTimeout(saveT); saveT = null;
   if(!saveStore.current) return;
-  saveStore.trips[saveStore.current] = Object.assign(tripData(), {updatedAt: Date.now()});
+  if(!hasPendingLocalSave && !force) return;
+  hasPendingLocalSave = false;
+  const id = saveStore.current;
+  const d = Object.assign(tripData(), {updatedAt: Date.now()});
+  saveStore.trips[id] = d;
   persistStore();
   syncTripSelect();
+  if(typeof CloudSync !== "undefined") CloudSync.onLocalChange(id, d);
 }
 function loadStore(){
   try{
@@ -1071,6 +1164,7 @@ function mostRecentId(){
 function applyTrip(id){
   const d = saveStore.trips[id];
   if(!validTrip(d)) return false;
+  clearTimeout(saveT); saveT = null; hasPendingLocalSave = false;
   saveStore.current = id;
   seq = d.seq||0; events = new Map(d.events);
   events.forEach(ev=>{ if(ev.g===undefined) ev.g=""; });
@@ -1087,29 +1181,31 @@ function applyTrip(id){
   persistStore();
   return true;
 }
-function createTripFromData(data, focus){
-  const id = genId();
-  saveStore.trips[id] = Object.assign(data, {updatedAt: Date.now()});
+function createTripFromData(data, focus, opts){
+  const id = (opts && opts.id) || genId();
+  const payload = Object.assign({}, data, {updatedAt: (opts && opts.updatedAt) || Date.now()});
+  saveStore.trips[id] = payload;
   if(focus !== false){ applyTrip(id); } else { persistStore(); syncTripSelect(); }
+  if(opts && opts.syncNow && typeof CloudSync !== "undefined") CloudSync.onLocalChange(id, payload);
   return id;
 }
 function blankTripData(){
   return {v:3, title:"", start:new Date().toISOString().slice(0,10),
-    prefs:{...prefs}, seq:0, events:[], pool:[], days:Array.from({length:7}, newDay)};
+    prefs:{...prefs}, seq:0, events:[], pool:[], days:Array.from({length:7}, newDay), notes:[]};
 }
 function defaultTripData(){
   const evs = []; let s = 0;
   DEFAULT_EVENTS.forEach(ev=>evs.push(["e"+(++s), {...ev}]));
   return {v:3, title:"", start:new Date().toISOString().slice(0,10),
     prefs:{mode:"full",area:true,note:true,map:true},
-    seq:s, events:evs, pool:evs.map(e=>e[0]), days:Array.from({length:7}, newDay)};
+    seq:s, events:evs, pool:evs.map(e=>e[0]), days:Array.from({length:7}, newDay), notes:[], isDefaultSample:true};
 }
 function syncTripSelect(){
   const selEl = $("tripSel");
   const cur = saveStore.current;
   const items = Object.entries(saveStore.trips).sort((a,b)=>(b[1].updatedAt||0)-(a[1].updatedAt||0));
   selEl.innerHTML = items.map(([id,d])=>
-    `<option value="${id}"${id===cur?" selected":""}>${esc((d.title||"").trim() || "未命名行程")}</option>`).join("");
+    `<option value="${esc(id)}"${id===cur?" selected":""}>${esc((d.title||"").trim() || "未命名行程")}</option>`).join("");
 }
 $("tripSel").addEventListener("change", e=>{
   const id = e.target.value;   /* 必須先讀，flushSave 會重建選單 */
@@ -1122,14 +1218,21 @@ $("btnNewTrip").addEventListener("click", ()=>{
   toast("已建立空白行程，可用「匯入 Excel 事件」或「＋新增事件」加入內容");
 });
 $("btnDelTrip").addEventListener("click", ()=>{
+  flushSave();
   const id = saveStore.current;
   const name = (saveStore.trips[id]?.title||"").trim() || "未命名行程";
-  showConfirm("刪除行程", `確定要刪除整份行程「<b>${esc(name)}</b>」嗎？<br>此動作無法復原（Undo 也救不回）。`, ()=>{
+  const canDelCloud = typeof CloudSync !== "undefined" && CloudSync.hasToken() && CloudSync.isTrackedInCloud(id);
+  const cloudOptHTML = canDelCloud
+    ? `<label class="sync-del-chk"><input type="checkbox" id="cfDelCloud" checked><span>同時刪除雲端備份（避免其他裝置重新拉回）</span></label>`
+    : "";
+  showConfirm("刪除行程", `確定要刪除整份行程「<b>${esc(name)}</b>」嗎？<br>此動作無法復原（Undo 也救不回）。${cloudOptHTML}`, ()=>{
+    const alsoCloud = !!(canDelCloud && $("cfDelCloud") && $("cfDelCloud").checked);
     delete saveStore.trips[id];
     const next = mostRecentId();
     if(next){ applyTrip(next); }
     else { createTripFromData(blankTripData()); }
-    toast(`已刪除「${name}」`);
+    if(typeof CloudSync !== "undefined") CloudSync.onLocalDelete(id, alsoCloud);
+    toast(alsoCloud ? `已刪除「${name}」（同步移除雲端備份）` : `已刪除本機行程「${name}」`);
   });
 });
 el.title.addEventListener("input", saveLocal);
@@ -1200,7 +1303,7 @@ function normalizeNotes(x){
   if(typeof x === "string") return x.trim() ? [{id:newNid(), t:"gen", title:"", body:x, day:null, col:false}] : [];
   if(!Array.isArray(x)) return [];
   return x.filter(o=>o && typeof o === "object").map(o=>({
-    id: typeof o.id === "string" ? o.id : newNid(),
+    id: (typeof o.id === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id)) ? o.id : newNid(),
     t: NTYPES[o.t] ? o.t : "gen",
     title: String(o.title || ""), body: String(o.body || ""),
     day: Number.isInteger(o.day) && o.day >= 0 ? o.day : null,
@@ -1466,11 +1569,15 @@ function readHashPayload(){
     if(!raw) return null;
     const d = JSON.parse(raw);
     if(!d || !Array.isArray(d.events) || !Array.isArray(d.days) || !d.days.length) return null;
-    let maxSeq = 0;
-    d.events.forEach(([id])=>{ const n = parseInt(String(id).slice(1)); if(n>maxSeq) maxSeq = n; });
     let title = String(d.title||"").trim() || "分享的行程";
     if(!title.endsWith("（分享）")) title += "（分享）";
-    return {v:3, title, start:(typeof d.start==="string" ? d.start : ""),
+    const cleaned = (typeof CloudSync !== "undefined" && CloudSync._utils && CloudSync._utils.sanitizeRemoteTrip)
+      ? CloudSync._utils.sanitizeRemoteTrip(Object.assign({}, d, { title }), "shared_import")
+      : null;
+    if(cleaned) return cleaned;
+    let maxSeq = 0;
+    d.events.forEach(([id])=>{ const n = parseInt(String(id).slice(1)); if(n>maxSeq) maxSeq = n; });
+    return {v:3, title:title.slice(0, 60), start:(typeof d.start==="string" ? d.start : ""),
       prefs:{mode:"full",area:true,note:true,map:true},
       seq:maxSeq, events:d.events, pool:d.pool||[], days:d.days,
       notes:normalizeNotes(d.notes)};
@@ -1581,7 +1688,7 @@ function render(){
     const dnl = notes.filter(n=>n.day === i);
     const dnHTML = dnl.length ? `<div class="day-notes">${dnl.map(n=>{
       const T = NTYPES[n.t] || NTYPES.gen, pg = noteProg(n);
-      return `<div class="dn" data-nid="${n.id}" style="--nc:${T.c};--nt:${T.t}" title="點擊在筆記欄查看"><i>${T.label}</i><span>${esc(noteLabel(n))}</span>${pg ? `<b>${pg}</b>` : ""}</div>`;
+      return `<div class="dn" data-nid="${esc(n.id)}" style="--nc:${T.c};--nt:${T.t}" title="點擊在筆記欄查看"><i>${T.label}</i><span>${esc(noteLabel(n))}</span>${pg ? `<b>${pg}</b>` : ""}</div>`;
     }).join("")}</div>` : "";
     return `<div class="day">
       <div class="day-head${isWknd(d)?" wknd":""}"><span class="dnum">DAY ${i+1}</span><span class="ddate">${d?fmtDate(d):""}</span>${
@@ -2307,7 +2414,7 @@ $("mapGoogle").addEventListener("click", ()=>openDayInGoogle(mapDay));
 function pChip(id){
   const ev = events.get(id);
   const meta = [ev.a, ev.m].filter(Boolean).join("｜");
-  return `<div class="p-chip ${ev.c}"><div class="n">${ev.tm ? `<span class="pt">${ev.tm}</span>` : ""}${esc(ev.n)}</div>${meta?`<div class="m">${esc(meta)}</div>`:""}</div>`;
+  return `<div class="p-chip ${esc(ev.c)}"><div class="n">${ev.tm ? `<span class="pt">${esc(ev.tm)}</span>` : ""}${esc(ev.n)}</div>${meta?`<div class="m">${esc(meta)}</div>`:""}</div>`;
 }
 function pDayNotes(i){
   const dn = notes.filter(n=>n.day === i);
@@ -2465,7 +2572,7 @@ function renderToday(){
   $("tdNext").disabled = i === state.days.length - 1;
   let h = notes.filter(n=>n.day === i).map(n=>{
     const T = NTYPES[n.t] || NTYPES.gen, pg = noteProg(n);
-    return `<div class="td-note" data-nid="${n.id}" style="--nc:${T.c};--nt:${T.t}">
+    return `<div class="td-note" data-nid="${esc(n.id)}" style="--nc:${T.c};--nt:${T.t}">
       <div class="tn-h"><span class="tg">${T.label}</span><span>${esc(n.title.trim() || "")}</span>${pg ? `<span class="pg">${pg}</span>` : ""}</div>
       ${n.body.trim() ? `<div class="nc-body">${noteBodyHTML(n.body)}</div>` : ""}</div>`;
   }).join("");
@@ -2518,6 +2625,988 @@ $("tdBody").addEventListener("click", e=>{
   }, {passive:true});
 })();
 
+/* ───────────────────── 跨裝置私有雲同步 (su-private-data) ───────────────────── */
+const CloudSync = (function(){
+  const GITHUB_API = "https://api.github.com";
+  const CLOUD_OWNER = "chipa-su";
+  const CLOUD_REPO = "su-private-data";
+  const CLOUD_BRANCH = "main";
+  const CLOUD_DIR = "trip-planner/trips";
+  const META_KEY = "tripboard_cloud_meta_v1";
+  const FORBIDDEN_KEYS = new Set([
+    "__proto__", "constructor", "prototype",
+    ...Object.getOwnPropertyNames(Object.prototype)
+  ]);
+  const PRIVATE_VERIFY_TTL_MS = 60 * 1000;
+  const hasOwn = (obj, k) => !!(obj && Object.prototype.hasOwnProperty.call(obj, k));
+
+  let meta = { dirtyIds: [], pendingDeletes: [], syncedAt: {}, cloudShas: {} };
+  let privateRepoVerifiedAt = 0;
+  let privateRepoVerifiedToken = "";
+  let cloudListLoaded = false;
+  let cloudKnownIds = new Set();
+  let deletingIds = new Set();
+  let pendingRemoteUpdates = new Map(); /* 其他對話框開啟中暫存的目前行程更新，避免畫面與存檔脫鉤 */
+  let syncState = "offline"; /* offline | synced | syncing | pending | error */
+  let lastSyncAt = 0;
+  let lastError = "";
+  let pushTimers = new Map();
+  let queue = Promise.resolve();
+  let syncingAll = false;
+
+  function loadMeta(){
+    try{
+      const raw = localStorage.getItem(META_KEY);
+      if(!raw) return;
+      const d = JSON.parse(raw);
+      if(!d || typeof d !== "object" || Array.isArray(d)) return;
+      meta.dirtyIds = Array.isArray(d.dirtyIds) ? [...new Set(d.dirtyIds.map(safeTripId).filter(Boolean))] : [];
+      meta.pendingDeletes = Array.isArray(d.pendingDeletes) ? [...new Set(d.pendingDeletes.map(safeTripId).filter(Boolean))] : [];
+      meta.syncedAt = {};
+      if(d.syncedAt && typeof d.syncedAt === "object" && !Array.isArray(d.syncedAt)){
+        Object.entries(d.syncedAt).forEach(([k, v])=>{
+          const sk = safeTripId(k);
+          if(sk && Number.isFinite(Number(v))) meta.syncedAt[sk] = Number(v);
+        });
+      }
+      meta.cloudShas = {};
+      if(d.cloudShas && typeof d.cloudShas === "object" && !Array.isArray(d.cloudShas)){
+        Object.entries(d.cloudShas).forEach(([k, v])=>{
+          const sk = safeTripId(k);
+          if(sk && typeof v === "string" && /^[a-f0-9]{7,64}$/i.test(v)) meta.cloudShas[sk] = v;
+        });
+      }
+    }catch(_){}
+  }
+  function saveMeta(){
+    try{ localStorage.setItem(META_KEY, JSON.stringify(meta)); }catch(_){}
+  }
+
+  function safeTripId(id){
+    const s = String(id || "").trim();
+    if(!s || FORBIDDEN_KEYS.has(s)) return "";
+    return /^[a-zA-Z0-9_-]{2,64}$/.test(s) ? s : "";
+  }
+
+  function getToken(){
+    try{
+      if(window.SuVault && typeof window.SuVault.getKey === "function"){
+        return window.SuVault.getKey("github_sync_token") || window.SuVault.getKey("github_ledger_token") || "";
+      }
+    }catch(_){}
+    return "";
+  }
+  function hasToken(){ return !!getToken(); }
+
+  function utf8ToBase64(str){
+    const bytes = new TextEncoder().encode(String(str));
+    let bin = "";
+    const CHUNK = 8192;
+    for(let i = 0; i < bytes.length; i += CHUNK){
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(bin);
+  }
+  function base64ToUtf8(b64){
+    const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  function isEmptyTrip(d){
+    if(!d || typeof d !== "object") return true;
+    const hasTitle = !!(String(d.title || "").trim());
+    const hasEvents = Array.isArray(d.events) && d.events.length > 0;
+    const hasNotes = Array.isArray(d.notes) && d.notes.length > 0;
+    return !hasTitle && !hasEvents && !hasNotes;
+  }
+  function shouldAutoUpload(id, d){
+    if(!safeTripId(id) || !validTrip(d)) return false;
+    if(d.isDefaultSample) return false;
+    if(isEmptyTrip(d)) return false;
+    return true;
+  }
+
+  function sanitizeRemoteTrip(raw, expectedId){
+    if(!raw || typeof raw !== "object" || Array.isArray(raw)){
+      throw new Error("雲端行程 JSON 格式無效");
+    }
+    const sid = safeTripId(expectedId);
+    if(!sid) throw new Error("無效的行程 ID");
+
+    const evMap = new Map();
+    let maxSeq = Number.isFinite(Number(raw.seq)) ? Math.max(0, Math.floor(Number(raw.seq))) : 0;
+    if(Array.isArray(raw.events)){
+      raw.events.forEach(entry=>{
+        if(!Array.isArray(entry) || entry.length < 2) return;
+        const eid = String(entry[0] || "").trim();
+        const ev = entry[1];
+        if(!eid || FORBIDDEN_KEYS.has(eid) || !/^[a-zA-Z0-9_-]{1,32}$/.test(eid)) return;
+        if(!ev || typeof ev !== "object" || Array.isArray(ev)) return;
+        const mNum = eid.match(/^e(\d+)$/);
+        if(mNum) maxSeq = Math.max(maxSeq, Number(mNum[1]));
+        const cat = CATS[ev.c] ? ev.c : "sight";
+        const gRaw = String(ev.g || "").trim();
+        const tmRaw = String(ev.tm || "").trim();
+        evMap.set(eid, {
+          n: String(ev.n || "").slice(0, 120),
+          c: cat,
+          a: String(ev.a || "").slice(0, 80),
+          m: String(ev.m || "").slice(0, 2000),
+          g: validUrl(gRaw) ? gRaw.slice(0, 600) : "",
+          tm: /^\d{2}:\d{2}$/.test(tmRaw) ? tmRaw : ""
+        });
+      });
+    }
+
+    const used = new Set();
+    const rawDays = Array.isArray(raw.days) && raw.days.length ? raw.days.slice(0, 30) : Array.from({length:7}, newDay);
+    const cleanDays = rawDays.map(day=>{
+      const out = { m: [], a: [], e: [] };
+      if(day && typeof day === "object" && !Array.isArray(day)){
+        SLOTS.forEach(s=>{
+          if(!Array.isArray(day[s])) return;
+          day[s].forEach(id=>{
+            const k = String(id || "");
+            if(evMap.has(k) && !used.has(k)){ out[s].push(k); used.add(k); }
+          });
+        });
+      }
+      return out;
+    });
+
+    const cleanPool = [];
+    if(Array.isArray(raw.pool)){
+      raw.pool.forEach(id=>{
+        const k = String(id || "");
+        if(evMap.has(k) && !used.has(k)){ cleanPool.push(k); used.add(k); }
+      });
+    }
+    /* 把存在於 events 但漏掉的孤兒事件補回 pool */
+    evMap.forEach((_, k)=>{ if(!used.has(k)){ cleanPool.push(k); used.add(k); } });
+
+    const startRaw = String(raw.start || "").slice(0, 10);
+    const startClean = /^\d{4}-\d{2}-\d{2}$/.test(startRaw) ? startRaw : new Date().toISOString().slice(0, 10);
+    const rawPrefs = (raw.prefs && typeof raw.prefs === "object" && !Array.isArray(raw.prefs)) ? raw.prefs : {};
+    const cleanPrefs = {
+      mode: rawPrefs.mode === "name" ? "name" : "full",
+      area: rawPrefs.area !== false,
+      note: rawPrefs.note !== false,
+      map: rawPrefs.map !== false
+    };
+    const cleanNotes = normalizeNotes(raw.notes || []).map(n=>({
+      ...n,
+      day: (n.day != null && n.day >= 0 && n.day < cleanDays.length) ? n.day : null
+    }));
+    const updatedAt = Number.isFinite(Number(raw.updatedAt)) && Number(raw.updatedAt) > 0
+      ? Number(raw.updatedAt) : Date.now();
+
+    return {
+      v: 3,
+      title: String(raw.title || "").slice(0, 60),
+      start: startClean,
+      prefs: cleanPrefs,
+      seq: maxSeq,
+      events: [...evMap.entries()],
+      pool: cleanPool,
+      days: cleanDays,
+      notes: cleanNotes,
+      updatedAt
+    };
+  }
+
+  function serializeTrip(id, d){
+    const sid = safeTripId(id);
+    if(!sid) throw new Error("無效的行程 ID");
+    const clean = sanitizeRemoteTrip(d, sid);
+    return Object.assign({ schemaVer: 1, id: sid }, clean);
+  }
+
+  async function req(path, { method = "GET", body = null, requireAuth = true, allow404 = false } = {}){
+    const token = getToken();
+    if(requireAuth && !token){
+      const err = new Error("尚未設定 GitHub 同步 Token，請先至工具箱首頁「金鑰保險箱」新增 github_sync_token。");
+      err.code = "NO_TOKEN";
+      throw err;
+    }
+    const headers = {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+    if(token) headers["Authorization"] = `Bearer ${token}`;
+    if(body !== null) headers["Content-Type"] = "application/json";
+    const res = await fetch(`${GITHUB_API}${path}`, {
+      method,
+      headers,
+      cache: "no-store",
+      ...(body !== null ? { body: JSON.stringify(body) } : {})
+    });
+    if(allow404 && res.status === 404) return { status: 404, data: null };
+    const txt = await res.text();
+    let data = null;
+    try{ data = txt ? JSON.parse(txt) : null; }catch(_){}
+    if(!res.ok){
+      const rawMsg = (data && data.message) || txt.slice(0, 140) || `HTTP ${res.status}`;
+      let hint = "";
+      if(res.status === 401){
+        hint = "（Token 無效或已過期，請至首頁金鑰保險箱重新設定）";
+      }else if(res.status === 403){
+        const rem = res.headers && res.headers.get ? res.headers.get("X-RateLimit-Remaining") : "";
+        hint = rem === "0"
+          ? "（已達 GitHub API 速率限制，請稍後再試）"
+          : "（權限不足，請確認 Fine-grained PAT 已開啟 su-private-data 的 Contents: Read and write）";
+      }else if(res.status === 404){
+        hint = `（找不到私有倉儲 ${CLOUD_OWNER}/${CLOUD_REPO}，或 Token 未勾選授權該 Repo）`;
+      }
+      const err = new Error(`GitHub API (${res.status})：${rawMsg}${hint}`);
+      err.status = res.status;
+      throw err;
+    }
+    return { status: res.status, data };
+  }
+
+  async function assertPrivateRepo(forceCheck = false){
+    const token = getToken();
+    if(!forceCheck && privateRepoVerifiedAt && privateRepoVerifiedToken === token && (Date.now() - privateRepoVerifiedAt) < PRIVATE_VERIFY_TTL_MS){
+      return true;
+    }
+    const res = await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}`, { requireAuth: true });
+    if(!res.data || res.data.private !== true){
+      privateRepoVerifiedAt = 0;
+      privateRepoVerifiedToken = "";
+      throw new Error(`安全防護攔截：${CLOUD_OWNER}/${CLOUD_REPO} 不是 Private Repo，已中止行程同步！`);
+    }
+    privateRepoVerifiedAt = Date.now();
+    privateRepoVerifiedToken = token;
+    return true;
+  }
+
+  async function fetchCloudTrip(id){
+    const sid = safeTripId(id);
+    if(!sid || !hasToken()) return null;
+    const res = await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+      requireAuth: true, allow404: true
+    });
+    if(res.status === 404 || !res.data) return null;
+    let rawB64 = res.data.content ? String(res.data.content) : "";
+    if(!rawB64 && res.data.sha){
+      const blob = await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/git/blobs/${encodeURIComponent(res.data.sha)}`, {
+        requireAuth: true, allow404: true
+      });
+      if(blob.status === 200 && blob.data && blob.data.content) rawB64 = String(blob.data.content);
+    }
+    if(!rawB64) throw new Error("雲端行程檔案內容為空");
+    const parsed = JSON.parse(base64ToUtf8(rawB64));
+    return { sha: res.data.sha, trip: sanitizeRemoteTrip(parsed, sid) };
+  }
+
+  async function listCloudEntries(){
+    if(!hasToken()) return [];
+    const res = await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+      requireAuth: true, allow404: true
+    });
+    if(res.status === 404 || !Array.isArray(res.data)) return [];
+    return res.data
+      .filter(f => f && f.type === "file" && /\.json$/i.test(f.name) && f.sha)
+      .map(f => ({ id: safeTripId(f.name.replace(/\.json$/i, "")), sha: String(f.sha) }))
+      .filter(x => x.id);
+  }
+
+  function addDirty(id){
+    const sid = safeTripId(id);
+    if(!sid) return;
+    if(!meta.dirtyIds.includes(sid)) meta.dirtyIds.push(sid);
+    meta.pendingDeletes = meta.pendingDeletes.filter(x => x !== sid);
+    saveMeta();
+  }
+  function clearDirty(id){
+    const sid = safeTripId(id);
+    if(!sid) return;
+    meta.dirtyIds = meta.dirtyIds.filter(x => x !== sid);
+    saveMeta();
+  }
+
+  function canSafelyRefreshCurrentUI(){
+    /* 允許僅 syncDlg 開啟時直接刷新背景行程，避免 syncDlg 內手動同步造成畫面與存檔脫鉤 */
+    if(document.querySelector("dialog[open]:not(#syncDlg)")) return false;
+    const ae = document.activeElement;
+    if(ae && ae.matches && ae.matches("input,textarea,select")) return false;
+    return true;
+  }
+
+  function applyOrDeferRemoteUpdate(id, remoteTrip, remoteSha, { notifyIfDeferred = false } = {}){
+    if(saveStore.current === id && !canSafelyRefreshCurrentUI()){
+      pendingRemoteUpdates.set(id, { trip: remoteTrip, sha: remoteSha });
+      if(notifyIfDeferred) toast("雲端行程有更新，完成目前編輯關閉視窗後將自動套用");
+      return "deferred";
+    }
+    pendingRemoteUpdates.delete(id);
+    saveStore.trips[id] = remoteTrip;
+    meta.cloudShas[id] = remoteSha;
+    meta.syncedAt[id] = remoteTrip.updatedAt;
+    cloudKnownIds.add(id);
+    clearDirty(id);
+    persistStore();
+    saveMeta();
+    if(saveStore.current === id) applyTrip(id);
+    else syncTripSelect();
+    return "applied";
+  }
+
+  function flushDeferredRemoteUpdate(){
+    const cur = saveStore.current;
+    if(!cur || !pendingRemoteUpdates.has(cur)) return;
+    if(!canSafelyRefreshCurrentUI()) return;
+    const pending = pendingRemoteUpdates.get(cur);
+    pendingRemoteUpdates.delete(cur);
+    if(deletingIds.has(cur) || meta.pendingDeletes.includes(cur)) return;
+    if(hasPendingLocalSave) flushSave();
+    const local = hasOwn(saveStore.trips, cur) ? saveStore.trips[cur] : null;
+    if(local && meta.dirtyIds.includes(cur)){
+      if((pending.trip.updatedAt || 0) > (local.updatedAt || 0)){
+        backupConflictLocal(cur, local);
+        saveStore.trips[cur] = pending.trip;
+        meta.cloudShas[cur] = pending.sha;
+        meta.syncedAt[cur] = pending.trip.updatedAt;
+        clearDirty(cur);
+        persistStore(); saveMeta();
+        applyTrip(cur);
+        toast("已套用雲端新版並保留您的本機修改為衝突備份");
+      }
+      return;
+    }
+    saveStore.trips[cur] = pending.trip;
+    meta.cloudShas[cur] = pending.sha;
+    meta.syncedAt[cur] = pending.trip.updatedAt;
+    persistStore(); saveMeta();
+    applyTrip(cur);
+    toast("已套用雲端最新行程進度");
+  }
+
+  function getLocalOnlyTripIds(){
+    return Object.entries(saveStore.trips)
+      .filter(([id, d]) => {
+        const sid = safeTripId(id);
+        if(!sid || !shouldAutoUpload(sid, d)) return false;
+        if(meta.dirtyIds.includes(sid)) return false;
+        if(cloudKnownIds.has(sid) || hasOwn(meta.syncedAt, sid)) return false;
+        return true;
+      })
+      .map(([id]) => id);
+  }
+
+  function backupConflictLocal(origId, localTrip){
+    const titleBase = (localTrip.title || "").trim() || "未命名行程";
+    const backup = Object.assign({}, JSON.parse(JSON.stringify(localTrip)), {
+      title: (titleBase + "（本機衝突備份）").slice(0, 60),
+      isDefaultSample: false,
+      updatedAt: localTrip.updatedAt || Date.now()
+    });
+    const newId = genId();
+    saveStore.trips[newId] = backup;
+    persistStore();
+    syncTripSelect();
+    return newId;
+  }
+
+  async function pushTripInternal(id, { manual = false, retry = 0 } = {}){
+    const sid = safeTripId(id);
+    if(!sid || deletingIds.has(sid)) return false;
+    const local = hasOwn(saveStore.trips, sid) ? saveStore.trips[sid] : null;
+    if(!validTrip(local)) { clearDirty(sid); return false; }
+    if(!manual && !shouldAutoUpload(sid, local)) { clearDirty(sid); return false; }
+    if(!hasToken()) return false;
+
+    await assertPrivateRepo();
+    if(deletingIds.has(sid) || !hasOwn(saveStore.trips, sid)) return false;
+
+    const payload = serializeTrip(sid, saveStore.trips[sid]);
+    const content = utf8ToBase64(JSON.stringify(payload, null, 2));
+    let sha = hasOwn(meta.cloudShas, sid) ? meta.cloudShas[sid] : undefined;
+    if(!sha){
+      const existing = await fetchCloudTrip(sid);
+      if(deletingIds.has(sid) || !hasOwn(saveStore.trips, sid)) return false;
+      if(existing){
+        if(existing.trip.updatedAt > payload.updatedAt && !manual){
+          backupConflictLocal(sid, saveStore.trips[sid]);
+          applyOrDeferRemoteUpdate(sid, existing.trip, existing.sha, { notifyIfDeferred: true });
+          toast("偵測到跨裝置同時修改，已保留本機版本為衝突備份");
+          return true;
+        }
+        sha = existing.sha;
+      }
+    }
+
+    try{
+      const putRes = await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json`, {
+        method: "PUT",
+        requireAuth: true,
+        body: {
+          message: `chore(trip-planner): sync trip ${sid}`,
+          content,
+          branch: CLOUD_BRANCH,
+          ...(sha ? { sha } : {})
+        }
+      });
+      if(deletingIds.has(sid) || !hasOwn(saveStore.trips, sid)) return false;
+      const newSha = putRes.data && putRes.data.content && putRes.data.content.sha;
+      if(newSha) meta.cloudShas[sid] = newSha;
+      meta.syncedAt[sid] = payload.updatedAt;
+      cloudKnownIds.add(sid);
+      if(saveStore.trips[sid].isDefaultSample) delete saveStore.trips[sid].isDefaultSample;
+      /* 若推送期間使用者又改了較新的 updatedAt，保留 dirty 等下次推送 */
+      if((saveStore.trips[sid].updatedAt || 0) <= payload.updatedAt){
+        clearDirty(sid);
+      }
+      persistStore();
+      saveMeta();
+      lastSyncAt = Date.now();
+      lastError = "";
+      return true;
+    }catch(err){
+      if((err.status === 409 || err.status === 422) && retry < 1){
+        const latest = await fetchCloudTrip(sid);
+        if(deletingIds.has(sid) || !hasOwn(saveStore.trips, sid)) return false;
+        if(latest){
+          if(latest.trip.updatedAt > payload.updatedAt && !manual){
+            backupConflictLocal(sid, saveStore.trips[sid]);
+            applyOrDeferRemoteUpdate(sid, latest.trip, latest.sha, { notifyIfDeferred: true });
+            toast("偵測到跨裝置同時修改，已保留本機版本為衝突備份");
+            return true;
+          }
+          meta.cloudShas[sid] = latest.sha;
+          saveMeta();
+          return pushTripInternal(sid, { manual, retry: retry + 1 });
+        }
+      }
+      throw err;
+    }
+  }
+
+  async function deleteCloudTripInternal(id){
+    const sid = safeTripId(id);
+    if(!sid || !hasToken()) return false;
+    await assertPrivateRepo();
+    const existing = await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+      requireAuth: true, allow404: true
+    });
+    if(existing.status === 404 || !existing.data || !existing.data.sha){
+      cloudKnownIds.delete(sid);
+      delete meta.cloudShas[sid];
+      delete meta.syncedAt[sid];
+      meta.pendingDeletes = meta.pendingDeletes.filter(x => x !== sid);
+      saveMeta();
+      return true;
+    }
+    await req(`/repos/${CLOUD_OWNER}/${CLOUD_REPO}/contents/${CLOUD_DIR}/${sid}.json`, {
+      method: "DELETE",
+      requireAuth: true,
+      body: {
+        message: `chore(trip-planner): delete trip ${sid}`,
+        sha: existing.data.sha,
+        branch: CLOUD_BRANCH
+      }
+    });
+    cloudKnownIds.delete(sid);
+    delete meta.cloudShas[sid];
+    delete meta.syncedAt[sid];
+    meta.pendingDeletes = meta.pendingDeletes.filter(x => x !== sid);
+    saveMeta();
+    return true;
+  }
+
+  function enqueue(task){
+    const p = queue.then(task, task);
+    queue = p.catch(()=>{});
+    return p;
+  }
+
+  function fmtTime(ts){
+    if(!ts) return "";
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function fmtDateTime(ts){
+    if(!ts) return "—";
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function computeVisualState(){
+    if(!hasToken()) return "offline";
+    if(syncingAll || syncState === "syncing") return "syncing";
+    if(lastError) return "error";
+    const hasWork = meta.dirtyIds.some(id => hasOwn(saveStore.trips, id) && shouldAutoUpload(id, saveStore.trips[id]))
+      || meta.pendingDeletes.length > 0
+      || (cloudListLoaded && getLocalOnlyTripIds().length > 0);
+    if(hasWork) return "pending";
+    return "synced";
+  }
+
+  function updateUI(){
+    const st = computeVisualState();
+    const btn = $("btnSync");
+    if(btn){
+      btn.dataset.state = st;
+      let tip = "雲端同步（跨裝置）";
+      if(st === "offline") tip = "雲端同步：尚未設定 github_sync_token（點此查看）";
+      else if(st === "syncing") tip = "雲端同步：同步中…";
+      else if(st === "error") tip = `雲端同步失敗：${lastError}`;
+      else if(st === "pending"){
+        const localOnlyN = cloudListLoaded ? getLocalOnlyTripIds().length : 0;
+        tip = localOnlyN && !meta.dirtyIds.length && !meta.pendingDeletes.length
+          ? `雲端同步：尚有 ${localOnlyN} 份本機行程未備份至私有雲`
+          : "雲端同步：有異動待上傳（連網後自動同步）";
+      }
+      else tip = lastSyncAt ? `雲端同步：已同步（${fmtTime(lastSyncAt)}）` : "雲端同步：已連線私有倉儲";
+      btn.dataset.tip = tip;
+      btn.setAttribute("aria-label", tip);
+    }
+    if($("syncDlg") && $("syncDlg").open) renderDialog();
+  }
+
+  function tripStatusOf(id, d){
+    const sid = safeTripId(id);
+    if(d && d.isDefaultSample) return { code: "sample", label: "範例（未上雲）" };
+    if(meta.dirtyIds.includes(sid) && shouldAutoUpload(sid, d)) return { code: "pending", label: "⏳ 待上傳" };
+    if(cloudListLoaded){
+      if(cloudKnownIds.has(sid)) return { code: "synced", label: "☁️ 已同步" };
+      if(hasOwn(meta.syncedAt, sid)) return { code: "removed", label: "☁️ 雲端已移除" };
+      return { code: "local", label: "僅本機" };
+    }
+    if(hasOwn(meta.syncedAt, sid)) return { code: "synced", label: "☁️ 已同步" };
+    return { code: "local", label: "僅本機" };
+  }
+
+  function renderDialog(){
+    const banner = $("syncBanner");
+    const list = $("syncList");
+    const nowBtn = $("syncNowBtn");
+    const repoTag = $("syncRepoTag");
+    if(repoTag) repoTag.textContent = `${CLOUD_OWNER}/${CLOUD_REPO}`;
+
+    const tokenOk = hasToken();
+    const st = computeVisualState();
+    const isBusy = syncingAll || st === "syncing";
+    if(nowBtn) nowBtn.disabled = !tokenOk || isBusy;
+
+    const localOnlyIds = tokenOk ? getLocalOnlyTripIds() : [];
+
+    if(!tokenOk){
+      banner.className = "sync-banner warn";
+      banner.innerHTML = `<div class="sb-main">
+        <div class="sb-title">尚未連線雲端（本機離線模式）</div>
+        <div class="sb-sub">請先到工具箱首頁右上角「金鑰保險箱」設定一次 <code>github_sync_token</code>（可與個人記帳／旅費記帳共用），此處會自動連動，無需重複輸入。</div>
+      </div>`;
+    }else if(st === "error"){
+      banner.className = "sync-banner err";
+      banner.innerHTML = `<div class="sb-main">
+        <div class="sb-title">雲端同步發生錯誤</div>
+        <div class="sb-sub">${esc(lastError)}</div>
+      </div>`;
+    }else if(localOnlyIds.length > 0 && !isBusy){
+      banner.className = "sync-banner warn";
+      banner.innerHTML = `<div class="sb-main">
+        <div class="sb-title">尚有 ${localOnlyIds.length} 份本機行程尚未上傳至私有雲</div>
+        <div class="sb-sub">先前的本機行程預設不會自動覆蓋雲端，可點右側按鈕一鍵備份上雲，之後編輯將自動同步。</div>
+      </div>
+      <button type="button" class="btn primary" id="syncUploadAllBtn" style="flex-shrink:0;padding:6px 10px;font-size:12px"${isBusy ? " disabled" : ""}>一鍵全部上傳 (${localOnlyIds.length})</button>`;
+    }else{
+      banner.className = "sync-banner";
+      const titleMap = {
+        syncing: "正在與私有倉儲雙向同步…",
+        pending: "本機有修改待同步上雲",
+        synced: "已連線私有倉儲（Private Repo）"
+      };
+      const subText = lastSyncAt
+        ? `上次同步：${fmtDateTime(lastSyncAt)}・編輯後約 2 秒自動背景上傳`
+        : "開啟頁面自動拉取最新進度・編輯後約 2 秒自動背景上傳";
+      banner.innerHTML = `<div class="sb-main">
+        <div class="sb-title">${esc(titleMap[st] || "已連線私有倉儲")}</div>
+        <div class="sb-sub">${esc(subText)}</div>
+      </div>`;
+    }
+
+    const items = Object.entries(saveStore.trips).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+    if(!items.length){
+      list.innerHTML = `<div style="font-size:12.5px;color:var(--ink-soft);text-align:center;padding:18px 0">目前尚無行程</div>`;
+      return;
+    }
+    list.innerHTML = items.map(([id, d])=>{
+      const name = (d.title || "").trim() || "未命名行程";
+      const isCur = id === saveStore.current;
+      const stInfo = tripStatusOf(id, d);
+      const daysN = Array.isArray(d.days) ? d.days.length : 0;
+      const evN = Array.isArray(d.events) ? d.events.length : 0;
+      const canPush = tokenOk && stInfo.code !== "synced" && !isEmptyTrip(d);
+      return `<div class="sync-row${isCur ? " cur" : ""}" data-tid="${esc(id)}">
+        <div class="sr-info">
+          <div class="sr-name">
+            <span>${esc(name)}</span>
+            ${isCur ? `<span class="sr-cur">使用中</span>` : ""}
+            <span class="sync-pill ${stInfo.code}">${stInfo.label}</span>
+          </div>
+          <div class="sr-meta">${esc(d.start || "未設日期")} · ${daysN} 天 · ${evN} 事件 · 更新 ${esc(fmtDateTime(d.updatedAt))}</div>
+        </div>
+        <div class="sr-act">
+          ${!isCur ? `<button type="button" class="sbtn" data-act="open">開啟</button>` : ""}
+          ${canPush ? `<button type="button" class="sbtn pri" data-act="push"${isBusy ? " disabled" : ""}>上傳</button>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function schedulePush(id){
+    const sid = safeTripId(id);
+    if(!sid || !hasToken() || deletingIds.has(sid)) return;
+    if(pushTimers.has(sid)) clearTimeout(pushTimers.get(sid));
+    pushTimers.set(sid, setTimeout(()=>{
+      pushTimers.delete(sid);
+      if(!hasToken() || deletingIds.has(sid)) return;
+      if(!hasOwn(saveStore.trips, sid) || !shouldAutoUpload(sid, saveStore.trips[sid])) return;
+      enqueue(async ()=>{
+        lastError = "";
+        syncState = "syncing"; updateUI();
+        try{
+          await pushTripInternal(sid, { manual: false });
+          syncState = "synced";
+        }catch(err){
+          lastError = err.message || String(err);
+          syncState = "error";
+        }finally{
+          updateUI();
+        }
+      });
+    }, 2000));
+  }
+
+  async function syncAll({ silent = false } = {}){
+    if(!hasToken()){
+      updateUI();
+      if(!silent) toast("尚未設定 github_sync_token，請先至工具箱首頁「金鑰保險箱」設定");
+      return;
+    }
+    if(syncingAll) return;
+    flushSave();
+    syncingAll = true;
+    syncState = "syncing";
+    lastError = "";
+    updateUI();
+
+    return enqueue(async ()=>{
+      let pulled = 0, pushed = 0, deletedCount = 0, conflicts = 0;
+      let latestPulledId = null, latestPulledTs = 0;
+      const curBefore = saveStore.current;
+
+      try{
+        await assertPrivateRepo(!silent);
+
+        /* 1. 先補刪離線期間標記連雲端移除的行程，避免被重新拉回 */
+        const toDel = [...meta.pendingDeletes];
+        for(const did of toDel){
+          try{
+            await deleteCloudTripInternal(did);
+            deletedCount++;
+          }catch(_){}
+        }
+
+        /* 2. 取得雲端清單（含 SHA，未變更者免重複下載） */
+        const entries = await listCloudEntries();
+        cloudListLoaded = true;
+        cloudKnownIds = new Set(entries.map(e => e.id));
+
+        for(const entry of entries){
+          const id = entry.id;
+          if(deletingIds.has(id) || meta.pendingDeletes.includes(id)) continue;
+          const localPre = hasOwn(saveStore.trips, id) ? saveStore.trips[id] : null;
+
+          if(!localPre){
+            try{
+              const remote = await fetchCloudTrip(id);
+              /* 二次檢查：避免非同步拉取期間剛刪除或新建同 ID */
+              if(deletingIds.has(id) || meta.pendingDeletes.includes(id) || hasOwn(saveStore.trips, id)) continue;
+              if(remote && validTrip(remote.trip)){
+                saveStore.trips[id] = remote.trip;
+                meta.cloudShas[id] = remote.sha;
+                meta.syncedAt[id] = remote.trip.updatedAt;
+                pulled++;
+                if(remote.trip.updatedAt >= latestPulledTs){
+                  latestPulledTs = remote.trip.updatedAt;
+                  latestPulledId = id;
+                }
+              }
+            }catch(err){ console.warn("下載雲端行程失敗:", id, err); }
+            continue;
+          }
+
+          if((hasOwn(meta.cloudShas, id) ? meta.cloudShas[id] : "") !== entry.sha){
+            try{
+              const remote = await fetchCloudTrip(id);
+              /* 二次檢查：重新讀取最新本機狀態與刪除／編輯旗標，防競態覆蓋或復活 */
+              if(deletingIds.has(id) || meta.pendingDeletes.includes(id)) continue;
+              if(saveStore.current === id && hasPendingLocalSave) flushSave();
+              const localNow = hasOwn(saveStore.trips, id) ? saveStore.trips[id] : null;
+              if(!localNow) continue;
+              const isDirtyNow = meta.dirtyIds.includes(id);
+
+              if(remote && validTrip(remote.trip)){
+                const rTs = remote.trip.updatedAt || 0;
+                const lTs = localNow.updatedAt || 0;
+                if(!isDirtyNow){
+                  if(rTs > lTs || localNow.isDefaultSample){
+                    applyOrDeferRemoteUpdate(id, remote.trip, remote.sha, { notifyIfDeferred: true });
+                    pulled++;
+                  }else{
+                    meta.cloudShas[id] = remote.sha;
+                  }
+                }else{
+                  if(rTs > lTs){
+                    backupConflictLocal(id, localNow);
+                    applyOrDeferRemoteUpdate(id, remote.trip, remote.sha, { notifyIfDeferred: true });
+                    conflicts++;
+                  }else{
+                    meta.cloudShas[id] = remote.sha;
+                  }
+                }
+              }
+            }catch(err){ console.warn("比對雲端行程失敗:", id, err); }
+          }
+        }
+
+        /* 3. 上傳所有待推送的本機修改 */
+        const dirtySnap = [...meta.dirtyIds];
+        for(const id of dirtySnap){
+          if(deletingIds.has(id)) continue;
+          const local = hasOwn(saveStore.trips, id) ? saveStore.trips[id] : null;
+          if(!shouldAutoUpload(id, local)){ clearDirty(id); continue; }
+          try{
+            const ok = await pushTripInternal(id, { manual: false });
+            if(ok) pushed++;
+          }catch(err){
+            lastError = err.message || String(err);
+          }
+        }
+
+        /* 即時重新確認本機原本是否仍停在未改過的預設示範行程，若是才自動切換至最新雲端行程 */
+        const stillUntouchedSample = saveStore.current === curBefore
+          && hasOwn(saveStore.trips, curBefore)
+          && !!saveStore.trips[curBefore].isDefaultSample
+          && !hasPendingLocalSave
+          && !meta.dirtyIds.includes(curBefore);
+        if(stillUntouchedSample && latestPulledId && canSafelyRefreshCurrentUI()){
+          applyTrip(latestPulledId);
+        }else{
+          persistStore();
+          syncTripSelect();
+        }
+        saveMeta();
+        if(!lastError){
+          lastSyncAt = Date.now();
+          syncState = "synced";
+        }else{
+          syncState = "error";
+        }
+
+        const localOnlyRemain = getLocalOnlyTripIds().length;
+        if(!silent){
+          if(lastError) toast("部分行程同步失敗：" + lastError);
+          else if(conflicts) toast(`同步完成（已保留 ${conflicts} 份本機衝突備份）`);
+          else if(pulled || pushed || deletedCount) toast(`同步完成：拉取 ${pulled} 筆、上傳 ${pushed} 筆${deletedCount ? `、移除 ${deletedCount} 筆` : ""}`);
+          else if(localOnlyRemain) toast(`雲端無新進度；尚有 ${localOnlyRemain} 份本機行程未備份，可點「一鍵全部上傳」`);
+          else toast("已是最新狀態，與雲端完全一致");
+        }else if(conflicts){
+          toast(`偵測到跨裝置同時修改，已保留 ${conflicts} 份本機衝突備份`);
+        }else if(pulled){
+          toast(`已從私有雲同步 ${pulled} 份行程`);
+        }
+      }catch(err){
+        lastError = err.message || String(err);
+        syncState = "error";
+        if(!silent) toast("雲端同步失敗：" + lastError);
+      }finally{
+        syncingAll = false;
+        updateUI();
+      }
+    });
+  }
+
+  function onLocalChange(id, d){
+    const sid = safeTripId(id);
+    if(!sid || deletingIds.has(sid)) return;
+    if(d && d.isDefaultSample) delete d.isDefaultSample;
+    if(!shouldAutoUpload(sid, d)){ updateUI(); return; }
+    addDirty(sid);
+    updateUI();
+    schedulePush(sid);
+  }
+
+  function onLocalDelete(id, alsoDeleteCloud){
+    const sid = safeTripId(id);
+    if(!sid) return;
+    pendingRemoteUpdates.delete(sid);
+    if(pushTimers.has(sid)){ clearTimeout(pushTimers.get(sid)); pushTimers.delete(sid); }
+    clearDirty(sid);
+    if(!alsoDeleteCloud){
+      updateUI();
+      return;
+    }
+    deletingIds.add(sid);
+    if(!meta.pendingDeletes.includes(sid)) meta.pendingDeletes.push(sid);
+    saveMeta();
+    updateUI();
+    enqueue(async ()=>{
+      try{
+        await deleteCloudTripInternal(sid);
+        lastError = "";
+      }catch(err){
+        lastError = err.message || String(err);
+        toast("本機已刪除，但雲端暫無法移除，下次連網同步時會自動補刪");
+      }finally{
+        deletingIds.delete(sid);
+        updateUI();
+      }
+    });
+  }
+
+  function isTrackedInCloud(id){
+    const sid = safeTripId(id);
+    if(!sid) return false;
+    return cloudKnownIds.has(sid) || hasOwn(meta.syncedAt, sid) || hasOwn(meta.cloudShas, sid);
+  }
+
+  function executeManualPush(sid){
+    const d = hasOwn(saveStore.trips, sid) ? saveStore.trips[sid] : null;
+    if(!validTrip(d) || isEmptyTrip(d)){ toast("空白行程無需上傳"); return; }
+    if(d.isDefaultSample) delete d.isDefaultSample;
+    addDirty(sid);
+    lastError = "";
+    syncState = "syncing";
+    updateUI();
+    enqueue(async ()=>{
+      try{
+        await pushTripInternal(sid, { manual: true });
+        syncState = "synced";
+        toast(`已上傳「${(d.title || "").trim() || "未命名行程"}」至私有雲`);
+      }catch(err){
+        lastError = err.message || String(err);
+        syncState = "error";
+        toast("上傳失敗：" + lastError);
+      }finally{
+        updateUI();
+      }
+    });
+  }
+
+  function manualPushTrip(id){
+    const sid = safeTripId(id);
+    if(!sid || !hasToken() || syncingAll || syncState === "syncing") return;
+    const d = hasOwn(saveStore.trips, sid) ? saveStore.trips[sid] : null;
+    if(!validTrip(d) || isEmptyTrip(d)){ toast("空白行程無需上傳"); return; }
+    const stInfo = tripStatusOf(sid, d);
+    if(stInfo.code === "removed"){
+      const name = (d.title || "").trim() || "未命名行程";
+      showConfirm("重新上傳至私有雲", `行程「<b>${esc(name)}</b>」先前已從雲端移除（可能是在其他裝置刪除）。<br>確定要重新上傳到私有雲嗎？`, ()=>{
+        executeManualPush(sid);
+      });
+      return;
+    }
+    executeManualPush(sid);
+  }
+
+  function uploadAllLocalOnly(){
+    if(!hasToken() || syncingAll || syncState === "syncing") return;
+    flushSave();
+    const ids = getLocalOnlyTripIds();
+    if(!ids.length){ toast("沒有待備份的本機行程"); return; }
+    ids.forEach(id => addDirty(id));
+    syncAll({ silent: false });
+  }
+
+  function init(){
+    loadMeta();
+    updateUI();
+
+    $("btnSync").addEventListener("click", ()=>{
+      flushSave();
+      renderDialog();
+      $("syncDlg").showModal();
+    });
+    $("syncCloseBtn").addEventListener("click", ()=>$("syncDlg").close());
+    $("syncNowBtn").addEventListener("click", ()=>syncAll({ silent: false }));
+    $("syncBanner").addEventListener("click", e=>{
+      if(e.target.closest("#syncUploadAllBtn")) uploadAllLocalOnly();
+    });
+    $("syncList").addEventListener("click", e=>{
+      const btn = e.target.closest("button[data-act]");
+      if(!btn) return;
+      const row = btn.closest(".sync-row");
+      const tid = row && row.dataset.tid;
+      if(!tid || !hasOwn(saveStore.trips, tid)) return;
+      if(btn.dataset.act === "open"){
+        flushSave();
+        if(applyTrip(tid)){
+          $("syncDlg").close();
+          toast(`已切換到「${(saveStore.trips[tid].title || "").trim() || "未命名行程"}」`);
+        }
+      }else if(btn.dataset.act === "push"){
+        manualPushTrip(tid);
+      }
+    });
+
+    /* 其他編輯對話框關閉後，若目前行程有暫緩的雲端更新，立即安全套用 */
+    ["evDlg", "todayDlg", "importDlg", "shareDlg", "mmDlg", "mapDlg", "printDlg", "helpDlg", "confirmDlg"].forEach(did=>{
+      const dEl = $(did);
+      if(dEl) dEl.addEventListener("close", flushDeferredRemoteUpdate);
+    });
+
+    /* 跨分頁即時監聽首頁金鑰保險箱之 GitHub Token 變動 */
+    window.addEventListener("storage", e=>{
+      const k = e ? e.key : null;
+      if(k === null || k === "su_toolbox_vault_github_sync_token" || k === "su_toolbox_vault_github_ledger_token"){
+        privateRepoVerifiedAt = 0;
+        privateRepoVerifiedToken = "";
+        cloudListLoaded = false;
+        cloudKnownIds.clear();
+        lastSyncAt = 0;
+        lastError = "";
+        updateUI();
+        if(hasToken()) syncAll({ silent: true });
+      }
+    });
+
+    /* 恢復連線時自動補同步離線期間的異動或刪除 */
+    window.addEventListener("online", ()=>{
+      if(hasToken() && (meta.dirtyIds.length || meta.pendingDeletes.length)){
+        syncAll({ silent: true });
+      }
+    });
+
+    /* 切換 App / 關閉頁面前立刻把 300ms 本機防抖落盤，防掉資料 */
+    document.addEventListener("visibilitychange", ()=>{
+      if(document.visibilityState === "hidden") flushSave();
+    });
+    window.addEventListener("pagehide", ()=>flushSave());
+
+    if(hasToken()){
+      syncAll({ silent: true });
+    }
+  }
+
+  return {
+    init,
+    syncAll,
+    onLocalChange,
+    onLocalDelete,
+    hasToken,
+    isTrackedInCloud,
+    /* 供測試與除錯使用的純工具函式 */
+    _utils: { safeTripId, sanitizeRemoteTrip, serializeTrip, isEmptyTrip, shouldAutoUpload, utf8ToBase64, base64ToUtf8 }
+  };
+})();
+
 /* ───────────────────── 啟動 ───────────────────── */
 (function(){
   el.startDate.value = new Date().toISOString().slice(0,10);
@@ -2535,12 +3624,13 @@ $("tdBody").addEventListener("click", e=>{
   }
 
   if(shared){
-    createTripFromData(shared);   /* 另存為新行程，不覆蓋既有行程 */
+    createTripFromData(shared, true, { syncNow: true });   /* 另存為新行程，不覆蓋既有行程，並納入同步 */
     toast(`已載入「${shared.title}」（另存為新行程，原有行程不受影響）`);
     try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
   }
 
   syncTripSelect(); render(); renderNotes(); updateUR();
+  CloudSync.init();
   if(window.innerWidth < 760 && !shared && todayIndex() >= 0) openToday();
 })();
 </script>

@@ -259,7 +259,7 @@
           helpLink.textContent = '點此前往 GitHub 建立專用 Token ↗';
         }
         if (hintBox) {
-          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → 勾選 sutools（旅費）、lyrics-data（歌詞庫）與 su-private-data（個人記帳），Permissions 僅開 Contents: Read and write。';
+          hintBox.textContent = '建議建立 Fine-grained PAT：Repository access 選 Only select repositories → 勾選 su-private-data（個人記帳／旅費記帳／行程規劃板）與 lyrics-data（歌詞庫），Permissions 僅開 Contents: Read and write。';
         }
       } else {
         valInput.placeholder = '貼上您的 Gemini API Key (AIza...)...';

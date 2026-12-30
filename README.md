@@ -6,7 +6,7 @@
 - **設計規範**：[DESIGN.md](DESIGN.md)
 - **AI 協作與資安準則**：[AGENTS.md](AGENTS.md)
 - **系統規格書總覽**：[doc/spec/00_overview.md](doc/spec/00_overview.md)
-- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)、[doc/dev/plan_trip_expense_row_attachment_icon.md](doc/dev/plan_trip_expense_row_attachment_icon.md)、[doc/dev/plan_trip_expense_v2_private_photos_and_ux.md](doc/dev/plan_trip_expense_v2_private_photos_and_ux.md)
+- **開發計畫紀錄**：[doc/dev/plan_portal_initial_setup.md](doc/dev/plan_portal_initial_setup.md)、[doc/dev/plan_card_layout_refinement.md](doc/dev/plan_card_layout_refinement.md)、[doc/dev/plan_ai_ocr_tools_integration.md](doc/dev/plan_ai_ocr_tools_integration.md)、[doc/dev/plan_trip_expense_integration.md](doc/dev/plan_trip_expense_integration.md)、[doc/dev/plan_trip_expense_cloud_sync.md](doc/dev/plan_trip_expense_cloud_sync.md)、[doc/dev/plan_jpn_lyricbook_integration.md](doc/dev/plan_jpn_lyricbook_integration.md)、[doc/dev/plan_personal_ledger_architecture.md](doc/dev/plan_personal_ledger_architecture.md)、[doc/dev/plan_personal_ledger_mvp.md](doc/dev/plan_personal_ledger_mvp.md)、[doc/dev/plan_personal_ledger_ui_revamp.md](doc/dev/plan_personal_ledger_ui_revamp.md)、[doc/dev/plan_personal_ledger_v18_enhancements.md](doc/dev/plan_personal_ledger_v18_enhancements.md)、[doc/dev/plan_personal_ledger_v19_ui_polish.md](doc/dev/plan_personal_ledger_v19_ui_polish.md)、[doc/dev/plan_gemini_models_unification.md](doc/dev/plan_gemini_models_unification.md)、[doc/dev/plan_trip_expense_row_attachment_icon.md](doc/dev/plan_trip_expense_row_attachment_icon.md)、[doc/dev/plan_trip_expense_v2_private_photos_and_ux.md](doc/dev/plan_trip_expense_v2_private_photos_and_ux.md)、[doc/dev/plan_trip_planner_cloud_sync.md](doc/dev/plan_trip_planner_cloud_sync.md)
 
 ---
 
@@ -34,7 +34,7 @@
 | 卡片名稱 | 標準路徑 | 版本 / 類型 | 開啟方式 | Google Icon | 功能簡介與活文件連結 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **蘇的工具箱 (主入口)** | [`/index.html`](index.html) | `v1.6.0` | 主頁面 | `home_repair_service` | 跨平台緊湊工具卡片總覽（7 張工具卡）、分類篩選、即時搜尋、右上角 S2 Design 官網連結與 BYOK 三金鑰保險箱（設定檔：[`data/tools.json`](data/tools.json)） |
-| **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.0` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
+| **行程規劃板** | [`/trip-planner/`](trip-planner/index.html) | `v6.1` | **新分頁** | `map` | 多日行程排程、Leaflet 互動地圖、QR Code 分享與個人私有倉儲 (`su-private-data`) 跨裝置自動雙向同步（連動 `vault.js`）。目錄內含樣板：[`template-london-35-v4.xlsx`](trip-planner/template-london-35-v4.xlsx) |
 | **旅費記帳** | [`/trip-expense/`](trip-expense/index.html) | `BYOK AI` | **新分頁** | `account_balance_wallet` | 手機優先的旅遊記帳 PWA，支援多張收據拍照由集中式 Gemini AI 拆卡辨識、個人私有倉儲 (`su-private-data`) 跨裝置同步帳務與 `1024px` 清晰收據原圖、單一去重行程清單、明細升降冪排序、匯出雙分頁含收據照片 Excel 與結案一併清理雲端資料及照片 |
 | **個人日常記帳** | [`/personal-ledger/`](personal-ledger/index.html) | `BYOK PWA` | **新分頁** | `savings` | 日常與執行業務記帳 PWA，支援合併式多區間導覽（1個月／2個月／半年／1年）、清爽 `內帳 / 外帳` 切換、10 類可編修分類獨立預設內外帳與專屬配色、本地 `jsQR` ＋ Gemini AI 批次「拍發票」拆卡、財政部對獎（本地智慧解析優先＋僅列中獎發票）、私有 Repo 同步（1280px/Q0.8 憑證與 500MB 容量提醒）與單檔雙分頁點擊放大原圖 Excel 匯出 |
 | **語言學習中心** | [`/learning-language/`](learning-language/index.html) | `3 主題` | **原頁面** (次主題卡開新分頁) | `translate` | 次主題入口頁（設定檔：[`learning-language/topics.json`](learning-language/topics.json)），內含三張開啟新分頁之主題卡：<br/>• [日文歌詞對讀簿 (`../jpn-lyricbook/`)](jpn-lyricbook/index.html) — BYOK Gemini AI 歌詞分詞、假名、羅馬拼音、詞性、生字簿 N5 例句與 Private Repo 同步<br/>• [冬季旅遊日文實戰手冊 (`japanese.html`)](learning-language/japanese.html)<br/>• [美東旅遊英文實戰手冊 (`english.html`)](learning-language/english.html) |
@@ -77,7 +77,7 @@ tools/
 ├── _skills/                            # 【AI Skills 與開發提示詞專區】
 │   └── gemini-code-1795498926267.md
 ├── trip-planner/                       # 【工具 1】行程規劃板
-│   ├── index.html                      # 主程式 (v6.0)
+│   ├── index.html                      # 主程式 (v6.1，含私有倉儲跨裝置自動同步)
 │   ├── template-london-35-v4.xlsx      # 倫敦 35 點匯入樣板
 │   └── _archive/                       # 歷史舊版備份區 (v4, v5, v6)
 ├── trip-expense/                       # 【工具 2】旅費記帳 PWA (BYOK Gemini AI + 離線 ExcelJS)
@@ -135,7 +135,8 @@ tools/
 │       ├── plan_personal_ledger_v19_ui_polish.md
 │       ├── plan_gemini_models_unification.md
 │       ├── plan_trip_expense_row_attachment_icon.md
-│       └── plan_trip_expense_v2_private_photos_and_ux.md
+│       ├── plan_trip_expense_v2_private_photos_and_ux.md
+│       └── plan_trip_planner_cloud_sync.md
 ├── server.js                           # 本地安全開發伺服器 (Node.js 127.0.0.1:8080)
 ├── start-server.ps1 / start-server.bat # 啟動伺服器腳本
 ├── stop-server.ps1  / stop-server.bat  # 關閉伺服器腳本
@@ -149,6 +150,13 @@ tools/
 
 ## 📝 更新日誌 (Changelog)
 
+- **2026-12-30 (v1.12.0)**：
+  - **「行程規劃板 (`trip-planner` v6.1)」跨裝置私有雲雙向同步**（詳見 [`doc/dev/plan_trip_planner_cloud_sync.md`](doc/dev/plan_trip_planner_cloud_sync.md)）：
+    1. **零重複設定**：引入 `assets/js/vault.js`，自動沿用首頁金鑰保險箱之 `github_sync_token`（並備援 `github_ledger_token`），子頁面零明文金鑰輸入框。
+    2. **一趟行程一檔隔離於私有倉儲**：存放於 `chipa-su/su-private-data`（`trip-planner/trips/<tripId>.json`），每次同步強制驗證 `private === true`（具 60 秒 TTL 重驗），多趟行程互不干擾。
+    3. **自動雙向同步＋頂欄同步視窗**：開頁依 GitHub SHA 差異高效拉取、編輯或於手機「今天模式」勾選待辦後 2 秒防抖背景上雲、支援離線暫存與連網補傳；未改過的預設示範行程與空白行程不主動上傳，既有本機舊行程提供「一鍵全部上傳」備份提示。
+    4. **防誤刪復活與衝突零遺失**：刪除已同步行程時可勾選「同時刪除雲端備份」（支援離線補刪佇列）；雙端同時修改且遠端較新時自動保留本機版本為 `（本機衝突備份）`。
+    5. **跨模型（Flash）紅隊審計全數修補**：補齊 `normalizeNotes` ID 白名單、`data-nid` 與列印 `pChip` HTML 跳脫、分享連結 `readHashPayload` 完整消毒、`syncDlg` 開啟時即時刷新不脫鉤、非同步 `fetchCloudTrip` 後二次檢查防刪除復活與編輯覆蓋，以及 `Object.prototype` 鍵名防護。
 - **2026-12-29 (v1.11.0)**：
   - **「旅費記帳 (`trip-expense`)」4 大實戰升級**（詳見 [`doc/dev/plan_trip_expense_v2_private_photos_and_ux.md`](doc/dev/plan_trip_expense_v2_private_photos_and_ux.md)）：
     1. **私有倉儲清晰收據同步（`1024px / Q0.78`）**：將雲端同步遷移至個人私有倉儲 **`chipa-su/su-private-data`**（自動沿用 `github_sync_token`、上傳前強制驗證 `private === true`），收據附件以清晰可讀的 `1024px / Q0.78` 存於本機 IndexedDB 並獨立同步至私有倉儲，手機與電腦端點右下角迴紋針皆可檢視清晰原圖，刪單或結案刪除雲端時自動連同收據一併徹底清除。

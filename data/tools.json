@@ -1,21 +1,21 @@
 {
   "portalTitle": "蘇的工具箱",
   "portalSubtitle": "SU's TOOLBOX",
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-30",
   "tools": [
     {
       "id": "trip-planner",
       "title": "行程規劃板",
       "subtitle": "TRIP BOARD",
-      "version": "v6.0",
+      "version": "v6.1",
       "category": "旅遊出行",
       "icon": "map",
       "accentColor": "#0B7285",
       "accentSoft": "#E3F3F5",
-      "description": "多日自由行排程看板，支援事件庫拖曳、Leaflet 互動地圖路線、Excel 樣板匯入與 QR Code 跨裝置分享。",
+      "description": "多日自由行排程看板，支援事件庫拖曳、Leaflet 互動地圖路線、Excel 樣板匯入、QR Code 分享與跨裝置私有雲同步。",
       "url": "./trip-planner/",
       "openInNewTab": true,
-      "tags": ["旅遊", "行程", "地圖", "Excel", "QR Code", "倫敦"]
+      "tags": ["旅遊", "行程", "地圖", "Excel", "QR Code", "雲端同步", "倫敦"]
     },
     {
       "id": "trip-expense",

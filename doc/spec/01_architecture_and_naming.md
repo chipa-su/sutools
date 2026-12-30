@@ -35,7 +35,7 @@
 | **主入口首頁與設定** | `index.html`, `data/tools.json` | *(全新建置)* | 深藍專業儀表板風 + Google Material Icons |
 | **共用樣式與核心引擎** | `assets/css/dashboard.css`, `assets/js/portal.js`, `assets/js/vault.js`, `assets/js/gemini-models.js` | *(全新建置)* | 含零 `innerHTML` 渲染引擎、BYOK 金鑰保險箱與全站 Gemini 模型集中註冊表 |
 | **本地伺服器與腳本** | `server.js`, `start-server.ps1/.bat`, `stop-server.ps1/.bat` | *(全新建置)* | 本地 `http://127.0.0.1:8080` |
-| **行程規劃板 (主程式)** | `trip-planner/index.html` | `旅行計畫表/index.html` | v6.0 版，已完成紅隊 XSS 跳脫修補 |
+| **行程規劃板 (主程式)** | `trip-planner/index.html` | `旅行計畫表/index.html` | v6.1 版，串接 `vault.js` 與個人私有倉儲 `su-private-data` (`trip-planner/trips/<id>.json`) 跨裝置雙向自動同步，並完成紅隊 XSS 與分享連結消毒加固 |
 | **行程規劃板 (匯入樣板)** | `trip-planner/template-london-35-v4.xlsx` | `旅行計畫表/行程事件匯入樣板_倫敦35點_v4.xlsx` | 倫敦 35 點行程匯入樣板 |
 | **行程規劃板 (舊版備份)** | `trip-planner/_archive/trip-board-v4.html`, `v5.html`, `v6.html` | `旅行計畫表/行程規劃板_v4~v6.html` | 歷史版本歸檔保存 |
 | **旅費記帳 (主程式與 PWA)** | `trip-expense/index.html`, `manifest.webmanifest`, `exceljs.min.js`, `template.xlsx`, `README.md` | `trip-expense-app/` | 深藍專業儀表板風 + 串接 `vault.js` 與 `gemini-models.js` + 私有倉儲 `su-private-data` 同步帳務與 `1024px/Q0.78` 收據原圖 + 明細排序 + 單一去重清單 + 離線按需雙分頁含圖 ExcelJS |
